@@ -149,7 +149,7 @@ public sealed class QueryEngineTests : IDisposable
 
         var sep = _engine.SeparatorFor(sql);
         var output = Path.Combine(_dir, "out.csv");
-        _engine.ExportCsv(output, sep);
+        _engine.ExportCsv(output, sep, _engine.DecimalSignFor(sql));
 
         var written = File.ReadAllLines(output);
         Assert.Equal(';', sep);
@@ -158,14 +158,32 @@ public sealed class QueryEngineTests : IDisposable
         Assert.Equal("3000;name 3000", written[^1]);
     }
 
+    [Fact]
+    public void ADecimalCommaIsReadAsANumberAndWrittenBackAsAComma()
+    {
+        var source = _engine.Open(WriteCsv("beløp.csv", "navn;beløp\nÅse;12,5\nBo;3,25\n"));
+        const string sql = "select navn, beløp, beløp * 2 as dobbelt from beløp order by navn desc";
+        _engine.Run(sql);
+        var output = Path.Combine(_dir, "out.csv");
+
+        _engine.ExportCsv(output, _engine.SeparatorFor(sql), _engine.DecimalSignFor(sql));
+        var semicolons = File.ReadAllLines(output);
+        _engine.ExportCsv(output, ',', _engine.DecimalSignFor(sql));
+        var commas = File.ReadAllLines(output);
+
+        Assert.Equal(',', source.DecimalSign);
+        Assert.Equal("Åse;12,5;25,0", semicolons[1]);
+        Assert.Equal("Åse,12.5,25.0", commas[1]);
+    }
+
     [Theory]
     [InlineData(new[] { ';' }, ",", ';')]
     [InlineData(new[] { ';', ';' }, ",", ';')]
     [InlineData(new[] { ';', ',' }, ";", ';')]
     [InlineData(new char[0], ";", ';')]
     [InlineData(new char[0], ",", ',')]
-    public void SeparatorRule(char[] used, string windowsListSeparator, char expected) =>
-        Assert.Equal(expected, QueryEngine.ChooseSeparator(used, windowsListSeparator));
+    public void SeparatorAndDecimalSignRule(char[] used, string windows, char expected) =>
+        Assert.Equal(expected, QueryEngine.SourcesElseWindows(used, windows, ','));
 
     [Fact]
     public void XlsxExportHasHeaderAndTypedValues()

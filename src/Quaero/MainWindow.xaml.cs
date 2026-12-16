@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 
     private readonly QueryEngine _engine = new();
     private bool _busy;
+    private char _decimalSign = '.';
 
     public MainWindow(string[] files)
     {
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
             var sep = _engine.SeparatorFor(sql);
             var index = Array.FindIndex(Separators, s => s.Char == sep);
             SeparatorBox.SelectedIndex = index >= 0 ? index : 0;
+            _decimalSign = _engine.DecimalSignFor(sql);
         }
         catch (Exception ex)
         {
@@ -144,7 +146,7 @@ public partial class MainWindow : Window
             await Task.Run(() =>
             {
                 if (xlsx) _engine.ExportXlsx(path);
-                else _engine.ExportCsv(path, sep);
+                else _engine.ExportCsv(path, sep, _decimalSign);
             });
             Status.Text = $"{text} · saved as {Path.GetFileName(path)}";
         }

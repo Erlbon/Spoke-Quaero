@@ -22,8 +22,9 @@ behind it are in Roda's `docs/ROADMAP.md`, section 3az (cards 3320-3329).
   the last pages are held (2 million rows: about 300 MB in all, counted in under a second on the build PC). Sorting is
   done in the SQL (`order by`); the grid's own column sorting is off, since it would read every row. Numbers and dates
   are shown as Windows' language writes them.
-- **Export...** writes all rows of the result: CSV (separator beside the button: the separator of the CSV the query
-  read, otherwise the user's Windows list separator), or Excel (.xlsx, up to Excel's 1,048,575 rows; a larger result
+- **Export...** writes all rows of the result: CSV (separator beside the button, and the decimal sign: those of the
+  CSV the query read, otherwise the user's Windows settings; a comma-separated file always gets a decimal point), or
+  Excel (.xlsx, up to Excel's 1,048,575 rows; a larger result
   is refused with the reason).
 
 Next slices: MSSQL and ODBC (Netezza, Oracle), then Snowflake and Databricks, then .xlsx in (Roda's roadmap, 3az).
