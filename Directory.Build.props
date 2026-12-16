@@ -6,7 +6,7 @@
     <Platforms>x64;AnyCPU</Platforms>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Company>Spoke-Quaero</Company>
     <Product>Spoke-Quaero</Product>
     <Copyright>Copyright 2026 the Spoke-Quaero contributors</Copyright>
