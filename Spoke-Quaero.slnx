@@ -1,0 +1,11 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Quaero/Quaero.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Quaero.Tests/Quaero.Tests.csproj" />
+  </Folder>
+</Solution>

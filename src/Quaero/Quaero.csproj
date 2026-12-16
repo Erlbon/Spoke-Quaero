@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Spoke-Quaero: the CSV/SQL client (Roda's roadmap, section 3az). A program of its own that also runs without Roda;
+       DuckDB queries CSV files in place, ClosedXML writes .xlsx. Notices in THIRD-PARTY-NOTICES.md. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Quaero</RootNamespace>
+    <AssemblyName>Quaero</AssemblyName>
+    <Description>Spoke-Quaero: SQL on CSV files, a grid, export to CSV and Excel.</Description>
+    <UseWPF>True</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DuckDB.NET.Data.Full" Version="2.0.1" />
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
+  </ItemGroup>
+
+</Project>
