@@ -1,6 +1,9 @@
 using System;
+using System.Data;
+using System.Data.Common;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using ClosedXML.Excel;
 using Xunit;
 
@@ -202,5 +205,57 @@ public sealed class QueryEngineTests : IDisposable
         Assert.Equal(new DateTime(2026, 12, 16), sheet.Cell(2, 3).GetDateTime());
         Assert.Equal(21, sheet.Cell(2, 4).GetDouble());
         Assert.True(sheet.Cell(3, 2).IsEmpty());
+    }
+
+    private static DbDataReader ServerRows(int count)
+    {
+        var table = new DataTable();
+        table.Columns.Add("id", typeof(int));
+        table.Columns.Add("name", typeof(string));
+        table.Columns.Add("amount", typeof(decimal));
+        table.Columns.Add("sent", typeof(DateTime));
+        table.Columns.Add("raw", typeof(byte[]));
+        for (var i = 1; i <= count; i++)
+            table.Rows.Add(i, i % 2 == 0 ? null : $"name {i}", 12.5m * i, new DateTime(2026, 12, 17), new byte[] { 0xAB });
+        return table.CreateDataReader();
+    }
+
+    [Fact]
+    public void ServerRowsKeepTheirTypesAndJoinWithACsvAfterTheyAreKept()
+    {
+        _engine.Open(WriteCsv("names.csv", "id,city\n1,Oslo\n3,Bergen\n"));
+        var result = _engine.Load(ServerRows(4), CancellationToken.None);
+
+        Assert.Equal(new[] { "id", "name", "amount", "sent", "raw" }, result.Columns);
+        var kept = _engine.KeepResult("orders from Sales");
+        var joined = _engine.Run($"select n.city, o.amount from {kept} o join names n on n.id = o.id order by n.id");
+
+        Assert.Equal("orders_from_Sales", kept);
+        Assert.Equal(2, joined.RowCount);
+        var rows = _engine.GetRows(0, 10);
+        Assert.Equal("Oslo", rows[0][0]);
+        Assert.Equal(37.5, rows[1][1]);
+    }
+
+    [Fact]
+    public void ABigServerResultCanBeCancelledAndLeavesNoPartialResult()
+    {
+        using var cancel = new CancellationTokenSource();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            _engine.Load(ServerRows(20_000), cancel.Token, rows => { if (rows >= 10_000) cancel.Cancel(); }, minFreeBytes: 0));
+
+        Assert.Null(_engine.Result);
+        Assert.ThrowsAny<Exception>(() => _engine.Run("select * from quaero_result"));
+    }
+
+    [Fact]
+    public void AServerResultStopsBeforeTheMemoryIsFull()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            _engine.Load(ServerRows(6000), CancellationToken.None, minFreeBytes: long.MaxValue));
+
+        Assert.Contains($"{5000:N0} rows", error.Message);
+        Assert.Null(_engine.Result);
     }
 }
