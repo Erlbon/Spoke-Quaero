@@ -10,8 +10,8 @@ using DuckDB.NET.Data;
 
 namespace Quaero;
 
-/// <summary>An opened CSV: the short name the SQL uses for it (3323A), its file, and the separator DuckDB found.</summary>
-public sealed record CsvSource(string Name, string Path, char Separator);
+/// <summary>An opened CSV: the short name the SQL uses for it (3323A), its file, its separator and its decimal sign.</summary>
+public sealed record CsvSource(string Name, string Path, char Separator, char DecimalSign);
 
 /// <summary>What the last query gave: its columns and row count, or no columns for a statement that returns no rows.</summary>
 public sealed record QueryResult(IReadOnlyList<string> Columns, long RowCount, TimeSpan Elapsed);
@@ -55,8 +55,16 @@ public sealed class QueryEngine : IDisposable
             args += ", strict_mode = false";
             delimiter = Scalar($"SELECT Delimiter FROM sniff_csv({args})") as string;
         }
+        var separator = string.IsNullOrEmpty(delimiter) ? ',' : delimiter[0];
+        // DuckDB's sniffer does not look for a decimal comma, so 12,5 would come in as text: count the number columns both ways
+        var decimalSign = '.';
+        if (separator != ',' && NumberColumns($"{args}, decimal_separator = ','") > NumberColumns(args))
+        {
+            args += ", decimal_separator = ','";
+            decimalSign = ',';
+        }
         Execute($"CREATE VIEW {Quote(name)} AS SELECT * FROM read_csv({args})");
-        var source = new CsvSource(name, path, string.IsNullOrEmpty(delimiter) ? ',' : delimiter[0]);
+        var source = new CsvSource(name, path, separator, decimalSign);
         _sources.Add(source);
         return source;
     }
@@ -114,20 +122,64 @@ public sealed class QueryEngine : IDisposable
         _sources.Where(s => Regex.IsMatch(sql, $@"(?<!\w){Regex.Escape(s.Name)}(?!\w)", RegexOptions.IgnoreCase)
                             || sql.Contains(s.Path, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>3327C: the separator of the CSVs the query read when they agree, else the user's Windows list separator.</summary>
-    public static char ChooseSeparator(IEnumerable<char> used, string windowsListSeparator)
+    /// <summary>
+    /// 3327C for the separator and the decimal sign alike: what the CSVs the query read have when they agree, else
+    /// Windows' own (the list separator, the decimal sign), else <paramref name="fallback"/>.
+    /// </summary>
+    public static char SourcesElseWindows(IEnumerable<char> used, string windows, char fallback)
     {
         var distinct = used.Distinct().ToList();
         if (distinct.Count == 1) return distinct[0];
-        return windowsListSeparator.Length == 1 ? windowsListSeparator[0] : ',';
+        return windows.Length == 1 ? windows[0] : fallback;
     }
 
     public char SeparatorFor(string sql) =>
-        ChooseSeparator(SourcesUsedBy(sql).Select(s => s.Separator), CultureInfo.CurrentCulture.TextInfo.ListSeparator);
+        SourcesElseWindows(SourcesUsedBy(sql).Select(s => s.Separator), CultureInfo.CurrentCulture.TextInfo.ListSeparator, ',');
 
-    public void ExportCsv(string path, char separator) =>
-        Execute($"COPY (SELECT * FROM {ResultTable} ORDER BY rowid) TO {Literal(path)} " +
+    public char DecimalSignFor(string sql) =>
+        SourcesElseWindows(SourcesUsedBy(sql).Select(s => s.DecimalSign), CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, '.');
+
+    /// <summary>Writes the result; a decimal comma is never written into a comma-separated file, where it would split the number.</summary>
+    public void ExportCsv(string path, char separator, char decimalSign)
+    {
+        // DuckDB's CSV writer has no decimal sign option, so a decimal comma is written by turning those columns into text
+        var columns = "*";
+        if (decimalSign == ',' && separator != ',')
+        {
+            var parts = new List<string>();
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = $"DESCRIBE {ResultTable}";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var column = Quote(reader.GetString(0));
+                parts.Add(IsFractional(reader.GetString(1)) ? $"replace(CAST({column} AS VARCHAR), '.', ',') AS {column}" : column);
+            }
+            columns = string.Join(", ", parts);
+        }
+        Execute($"COPY (SELECT {columns} FROM {ResultTable} ORDER BY rowid) TO {Literal(path)} " +
                 $"(FORMAT csv, HEADER, DELIMITER {Literal(separator.ToString())})");
+    }
+
+    private static bool IsFractional(string type) =>
+        type is "DOUBLE" or "FLOAT" or "REAL" || type.StartsWith("DECIMAL", StringComparison.Ordinal);
+
+    private int NumberColumns(string readArgs)
+    {
+        try
+        {
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = $"DESCRIBE SELECT * FROM read_csv({readArgs})";
+            using var reader = cmd.ExecuteReader();
+            var count = 0;
+            while (reader.Read()) if (IsFractional(reader.GetString(1))) count++;
+            return count;
+        }
+        catch (DuckDBException)
+        {
+            return 0;
+        }
+    }
 
     public void ExportXlsx(string path)
     {
