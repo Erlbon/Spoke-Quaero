@@ -4,8 +4,9 @@ The CSV and SQL client for [Roda](https://github.com/Erlbon/Roda): open a CSV fi
 in a grid, export it to CSV or Excel. *Quaero* is Latin for "I ask, I seek", the word "query" comes from. Like every
 Roda Spoke, it has a repository and a licence of its own: Apache 2.0.
 
-It is a program of its own: it runs with or without Roda. Roda is to open it from the Roda menu's Tools box (card
-3322A, not built yet). The decisions
+It is a program of its own: it runs with or without Roda. In Roda it is a part on the Spokes page, fetched from this
+repository's release (`Spoke-Quaero-<version>-win-x64.zip`, made by `pack.ps1`), and "CSV/SQL..." in the Roda menu's
+Tools box starts it. The decisions
 behind it are in Roda's `docs/ROADMAP.md`, section 3az (cards 3320-3329).
 
 ## What it does (first slice, 16 Dec 2026)
