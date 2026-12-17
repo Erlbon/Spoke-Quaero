@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
 using System.Data.Odbc;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -55,7 +56,25 @@ public sealed record ServerConnection(
         _ => password == null ? Text : $"{Text.TrimEnd().TrimEnd(';')};Pwd={Braced(password)}",
     };
 
-    private string Snowflake(string? password) =>
+    // 3369C: an entry of the Snowflake CLI's connections.toml, read each time; its own settings, secrets included, go only into this text
+    private string SnowflakeFromCli()
+    {
+        var settings = SnowflakeCli.Read(Server);
+        string Get(string key) => settings.TryGetValue(key, out var value) ? value : "";
+        var account = Get("account");
+        if (account.Length == 0)
+            throw new InvalidOperationException($"The Snowflake CLI connection \"{Server}\" has no account in {SnowflakeCli.ConfigFile()}.");
+        var token = Get("token").Length > 0 ? Get("token")
+            : Get("token_file_path") is { Length: > 0 } tokenFile ? File.ReadAllText(tokenFile).Trim() : "";
+        var keyFile = Get("private_key_file").Length > 0 ? Get("private_key_file") : Get("private_key_path");
+        return $"Driver={Braced(MakerDriver(SnowflakePattern, DefaultSnowflakeDriver))};Server={Braced(account.Contains('.') ? account : account + ".snowflakecomputing.com")};"
+            + Optional("Uid", Get("user")) + Optional("Pwd", Get("password")) + Optional("Authenticator", Get("authenticator"))
+            + Optional("Token", token) + Optional("PRIV_KEY_FILE", keyFile) + Optional("PRIV_KEY_FILE_PWD", Get("private_key_file_pwd"))
+            + Optional("Database", Get("database")) + Optional("Schema", Get("schema"))
+            + Optional("Warehouse", Get("warehouse")) + Optional("Role", Get("role"));
+    }
+
+    private string Snowflake(string? password) => CliSignIn ? SnowflakeFromCli() :
         $"Driver={Braced(MakerDriver(SnowflakePattern, DefaultSnowflakeDriver))};Server={Braced(Server.Contains('.') ? Server : Server + ".snowflakecomputing.com")};Uid={Braced(User)};"
         + (BrowserSignIn ? "Authenticator=externalbrowser;" : $"Pwd={Braced(password ?? "")};")
         + Optional("Database", Database) + Optional("Schema", Schema) + Optional("Warehouse", Warehouse) + Optional("Role", Role);
@@ -111,7 +130,7 @@ public sealed record ServerConnection(
                 $"The ODBC driver \"{driver}\" is not installed. Quaero is a 64-bit program, so only 64-bit drivers count; install the maker's 64-bit driver"
                 + (DriverPage(Kind) is { } page ? $" ({page})" : "") + " and try again.");
 
-        if (CliSignIn) password = DatabricksCli.Token(Server);
+        if (CliSignIn && Kind == ServerKind.Databricks) password = DatabricksCli.Token(Server);
         var connection = new OdbcConnection(ConnectionString(password));
         try
         {

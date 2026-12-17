@@ -51,7 +51,7 @@ public partial class ConnectionDialog : Window
 
     private static string[] SignInChoices(ServerKind kind) => kind switch
     {
-        ServerKind.Snowflake => new[] { "User name and password", "Your browser" },
+        ServerKind.Snowflake => new[] { "User name and password", "Your browser", "Snowflake CLI connection" },
         ServerKind.Databricks => new[] { "Access token", "Your browser", "Databricks CLI sign-in" },
         ServerKind.SqlServer => new[] { "Windows account", "User name and password", "Microsoft Entra ID (browser)" },
         _ => new[] { "Windows account", "User name and password" },
@@ -65,7 +65,7 @@ public partial class ConnectionDialog : Window
     {
         var kind = (ServerKind)KindBox.SelectedIndex;
         var index = SignInBox.SelectedIndex;
-        return IsMaker(kind) ? (index == 1, index == 0, kind == ServerKind.Databricks && index == 2) : (index == 2, index == 1, false);
+        return IsMaker(kind) ? (index == 1, index == 0, index == 2) : (index == 2, index == 1, false);
     }
 
     private void OnKindChanged(object sender, SelectionChangedEventArgs e)
@@ -88,37 +88,48 @@ public partial class ConnectionDialog : Window
         var databricks = kind == ServerKind.Databricks;
         DriverRow.Visibility = Show(kind == ServerKind.OdbcDriver);
         ServerRow.Visibility = DatabaseRow.Visibility = Show(!text);
-        ServerLabel.Text = snowflake ? "Account" : databricks ? "Host" : "Server";
+        var snowflakeCli = snowflake && cli;
+        ServerLabel.Text = snowflakeCli ? "CLI connection" : snowflake ? "Account" : databricks ? "Host" : "Server";
         DatabaseLabel.Text = databricks ? "Catalog" : "Database";
+        // a Snowflake CLI connection brings its own account, user, database, schema, warehouse and role
+        DatabaseRow.Visibility = Show(!text && !snowflakeCli);
         HttpPathRow.Visibility = Show(databricks);
-        SchemaRow.Visibility = Show(IsMaker(kind));
-        WarehouseRow.Visibility = RoleRow.Visibility = Show(snowflake);
+        SchemaRow.Visibility = Show(IsMaker(kind) && !snowflakeCli);
+        WarehouseRow.Visibility = RoleRow.Visibility = Show(snowflake && !snowflakeCli);
         TextRow.Visibility = Show(text);
         SignInRow.Visibility = Show(!text);
         // a browser sign-in needs no password; a Snowflake login name is needed either way, a Databricks one never
-        UserRow.Visibility = Show(snowflake || (!text && !databricks && (secret || browser)));
+        UserRow.Visibility = Show((snowflake && !cli) || (!text && !databricks && !snowflake && (secret || browser)));
         PasswordRow.Visibility = Show(!text && secret);
         PasswordLabel.Text = databricks ? "Access token" : "Password";
         TrustBox.Visibility = Show(kind == ServerKind.SqlServer);
-        Note.Text = cli ? "Quaero asks your Databricks CLI for a token each time it connects, and keeps none. Sign in to the CLI first: databricks auth login --host <this host>."
+        Note.Text = snowflakeCli ? "Give the name of a connection in the Snowflake CLI's connections.toml"
+              + (SnowflakeCli.Names() is { Count: > 0 } names ? $" ({string.Join(", ", names)})" : "")
+              + ". Quaero reads it each time it connects and copies nothing."
+            : cli ? "Quaero asks your Databricks CLI for a token each time it connects, and keeps none. Sign in to the CLI first: databricks auth login --host <this host>."
             : !browser ? ""
             : "A browser window opens when you connect. "
               + (snowflake ? "Snowflake's driver may remember the sign-in on its own; Quaero found no setting to stop that."
                 : databricks ? "Quaero asks the driver not to remember the sign-in."
                 : "Use your Microsoft Entra ID account name as the user name.");
         Note.Visibility = Show(Note.Text.Length > 0);
-        var needCli = cli && DatabricksCli.Find() == null;
-        DriverPageButton.Content = needCli ? "Get the Databricks CLI..." : "Get the driver...";
+        var needCli = cli && CliMissing(kind);
+        DriverPageButton.Content = needCli ? (snowflake ? "Get the Snowflake CLI..." : "Get the Databricks CLI...") : "Get the driver...";
         DriverPageButton.Visibility = Show(needCli || (IsMaker(kind) && !ServerConnection.MakerDriverInstalled(kind)));
     }
+
+    /// <summary>Databricks: the CLI program; Snowflake: its connections.toml (what Quaero reads).</summary>
+    private static bool CliMissing(ServerKind kind) =>
+        kind == ServerKind.Snowflake ? !System.IO.File.Exists(SnowflakeCli.ConfigFile()) : DatabricksCli.Find() == null;
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnDriverPage(object sender, RoutedEventArgs e)
     {
-        var page = SignInMeaning().Cli && DatabricksCli.Find() == null
-            ? DatabricksCli.DownloadPage
-            : ServerConnection.DriverPage((ServerKind)KindBox.SelectedIndex);
+        var kind = (ServerKind)KindBox.SelectedIndex;
+        var page = SignInMeaning().Cli && CliMissing(kind)
+            ? (kind == ServerKind.Snowflake ? SnowflakeCli.DownloadPage : DatabricksCli.DownloadPage)
+            : ServerConnection.DriverPage(kind);
         if (page != null) Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
     }
 
@@ -163,9 +174,9 @@ public partial class ConnectionDialog : Window
         var missing = connection.Name.Length == 0 ? "a name"
             : connection.Kind == ServerKind.OdbcText && connection.Text.Length == 0 ? "the connection text"
             : connection.Kind != ServerKind.OdbcText && connection.Server.Length == 0
-                ? connection.Kind switch { ServerKind.Snowflake => "the account", ServerKind.Databricks => "the host", _ => "the server" }
+                ? connection.Kind switch { ServerKind.Snowflake => connection.CliSignIn ? "the CLI connection's name" : "the account", ServerKind.Databricks => "the host", _ => "the server" }
             : connection.Kind == ServerKind.Databricks && connection.HttpPath.Length == 0 ? "the HTTP path"
-            : (connection.Kind == ServerKind.Snowflake || connection.BrowserSignIn && connection.Kind == ServerKind.SqlServer) && connection.User.Length == 0 ? "the user name"
+            : (connection.Kind == ServerKind.Snowflake && !connection.CliSignIn || connection.BrowserSignIn && connection.Kind == ServerKind.SqlServer) && connection.User.Length == 0 ? "the user name"
             : connection.Kind == ServerKind.OdbcDriver && connection.Driver.Length == 0 ? "the ODBC driver"
             : null;
         if (missing != null)

@@ -39,6 +39,34 @@ public sealed class DatabricksCliTests : IDisposable
         Assert.Contains("databricks auth login --host https://adb-1.azuredatabricks.net", error.Message);
     }
 
+    [Fact]
+    public void ASnowflakeCliConnectionIsReadFromItsFileAndBuiltIntoTheConnectionText()
+    {
+        var home = Environment.GetEnvironmentVariable("SNOWFLAKE_HOME");
+        File.WriteAllText(Path.Combine(_dir, "connections.toml"),
+            "# mine\r\n[default]\r\naccount = 'x'\r\n\r\n[prod]\r\naccount = 'org-acct'\r\nuser = \"ann\"\r\npassword = 'pa}ss'\r\nwarehouse = 'WH'\r\nrole = 'R'\r\n\r\n"
+            + "[jwt]\r\naccount = 'org-acct2'\r\nuser = 'bob'\r\nauthenticator = 'SNOWFLAKE_JWT'\r\nprivate_key_file = '" + Path.Combine(_dir, "k.p8") + "'\r\n\r\n"
+            + "[oauth]\r\naccount = 'org-acct3'\r\nauthenticator = 'oauth'\r\ntoken_file_path = '" + Path.Combine(_dir, "t.txt") + "'\r\n");
+        File.WriteAllText(Path.Combine(_dir, "t.txt"), "tok123\r\n");
+        Environment.SetEnvironmentVariable("SNOWFLAKE_HOME", _dir);
+        try
+        {
+            Assert.Equal(new[] { "default", "prod", "jwt", "oauth" }, SnowflakeCli.Names());
+            var connection = (string name) => new ServerConnection(name, ServerKind.Snowflake, name, "", CliSignIn: true).ConnectionString(null);
+
+            var prod = connection("prod");
+            Assert.Contains("Server={org-acct.snowflakecomputing.com};Uid={ann};Pwd={pa}}ss};", prod);
+            Assert.Contains("Warehouse={WH};Role={R};", prod);
+            Assert.Contains("Authenticator={SNOWFLAKE_JWT};PRIV_KEY_FILE={" + Path.Combine(_dir, "k.p8") + "};", connection("jwt"));
+            Assert.Contains("Authenticator={oauth};Token={tok123};", connection("oauth"));
+            Assert.Contains("is not in", Assert.Throws<InvalidOperationException>(() => connection("nope")).Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SNOWFLAKE_HOME", home);
+        }
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("{\"token_type\":\"Bearer\"}")]
