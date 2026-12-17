@@ -5,7 +5,6 @@ using System.Data.Common;
 using System.Data.Odbc;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Microsoft.Data.SqlClient;
 using Microsoft.Win32;
 
 namespace Quaero;
@@ -20,33 +19,34 @@ public sealed record ServerConnection(
     string Name, ServerKind Kind, string Server = "", string Database = "", string Driver = "", string Text = "",
     bool WindowsSignIn = true, string User = "", bool TrustCertificate = false, bool AllowChanges = false)
 {
+    private const string DefaultSqlServerDriver = "ODBC Driver 18 for SQL Server";
+
+    /// <summary>
+    /// Every kind goes through ODBC, so nothing of Microsoft's ships with Quaero (the SqlClient package carries a native
+    /// DLL under Microsoft's own terms). "SQL Server" is the form that picks Microsoft's newest installed driver itself.
+    /// </summary>
     public string ConnectionString(string? password) => Kind switch
     {
-        ServerKind.SqlServer => SqlString(password),
-        ServerKind.OdbcDriver => $"Driver={Braced(Driver)};Server={Braced(Server)};"
-                                 + (Database.Length > 0 ? $"Database={Braced(Database)};" : "")
-                                 + (WindowsSignIn ? "Trusted_Connection=yes;" : $"Uid={Braced(User)};Pwd={Braced(password ?? "")};"),
+        ServerKind.SqlServer => Odbc(SqlServerDriver(InstalledDrivers()) ?? DefaultSqlServerDriver, password)
+                                + (TrustCertificate ? "TrustServerCertificate=yes;" : "")
+                                // a hint for servers that route reads to a replica; the real guard is ReadOnlyGuard
+                                + (AllowChanges ? "" : "ApplicationIntent=ReadOnly;"),
+        ServerKind.OdbcDriver => Odbc(Driver, password),
         _ => password == null ? Text : $"{Text.TrimEnd().TrimEnd(';')};Pwd={Braced(password)}",
     };
 
-    private string SqlString(string? password)
-    {
-        var b = new SqlConnectionStringBuilder
-        {
-            DataSource = Server,
-            InitialCatalog = Database,
-            IntegratedSecurity = WindowsSignIn,
-            TrustServerCertificate = TrustCertificate,
-            // a hint for servers that route reads to a replica; the real guard is ReadOnlyGuard
-            ApplicationIntent = AllowChanges ? ApplicationIntent.ReadWrite : ApplicationIntent.ReadOnly,
-        };
-        if (!WindowsSignIn)
-        {
-            b.UserID = User;
-            b.Password = password ?? "";
-        }
-        return b.ConnectionString;
-    }
+    private string Odbc(string driver, string? password) =>
+        $"Driver={Braced(driver)};Server={Braced(Server)};"
+        + (Database.Length > 0 ? $"Database={Braced(Database)};" : "")
+        + (WindowsSignIn ? "Trusted_Connection=yes;" : $"Uid={Braced(User)};Pwd={Braced(password ?? "")};");
+
+    /// <summary>Microsoft's newest "ODBC Driver N for SQL Server" among the installed drivers, if any.</summary>
+    public static string? SqlServerDriver(IEnumerable<string> installed) =>
+        installed.Select(d => (Name: d, Match: Regex.Match(d, @"^ODBC Driver (\d+) for SQL Server$")))
+            .Where(d => d.Match.Success)
+            .OrderByDescending(d => int.Parse(d.Match.Groups[1].Value))
+            .Select(d => d.Name)
+            .FirstOrDefault();
 
     private static string Braced(string value) => "{" + value.Replace("}", "}}") + "}";
 
@@ -55,22 +55,20 @@ public sealed record ServerConnection(
     {
         var driver = Kind switch
         {
+            ServerKind.SqlServer => SqlServerDriver(InstalledDrivers()) ?? DefaultSqlServerDriver,
             ServerKind.OdbcDriver => Driver,
-            ServerKind.OdbcText => Regex.Match(Text, @"(?i)\bdriver\s*=\s*\{?([^;}]+)").Groups[1].Value.Trim(),
-            _ => "",
+            _ => Regex.Match(Text, @"(?i)\bdriver\s*=\s*\{?([^;}]+)").Groups[1].Value.Trim(),
         };
         if (driver.Length > 0 && !InstalledDrivers().Contains(driver, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 $"The ODBC driver \"{driver}\" is not installed. Quaero is a 64-bit program, so only 64-bit drivers count; install the maker's 64-bit driver and try again.");
 
-        DbConnection connection = Kind == ServerKind.SqlServer
-            ? new SqlConnection(ConnectionString(password))
-            : new OdbcConnection(ConnectionString(password));
+        var connection = new OdbcConnection(ConnectionString(password));
         try
         {
             connection.Open();
         }
-        catch (SqlException ex) when (ex.Message.Contains("SSL Provider", StringComparison.Ordinal))
+        catch (OdbcException ex) when (ex.Message.Contains("SSL Provider", StringComparison.Ordinal))
         {
             connection.Dispose();
             throw new InvalidOperationException(

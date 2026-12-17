@@ -57,6 +57,17 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public void SqlServerUsesTheNewestMicrosoftOdbcDriverAndSetsReadOnlyIntentUnlessChangesAreAllowed()
+    {
+        var driver = ServerConnection.SqlServerDriver(new[] { "SQL Server", "ODBC Driver 17 for SQL Server", "ODBC Driver 18 for SQL Server", "Other ODBC Driver 19 for SQL Server" });
+        var connection = new ServerConnection("n", ServerKind.SqlServer, "srv", "db", TrustCertificate: true);
+
+        Assert.Equal("ODBC Driver 18 for SQL Server", driver);
+        Assert.Contains("Server={srv};Database={db};Trusted_Connection=yes;TrustServerCertificate=yes;ApplicationIntent=ReadOnly;", connection.ConnectionString(null));
+        Assert.DoesNotContain("ApplicationIntent", (connection with { AllowChanges = true }).ConnectionString(null));
+    }
+
+    [Fact]
     public void AMissingOdbcDriverIsNamedNotLeftToTheDriversOwnError()
     {
         var connection = new ServerConnection("n", ServerKind.OdbcDriver, "srv", Driver: "NetezzaSQL No Such Driver");
