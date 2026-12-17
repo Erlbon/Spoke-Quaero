@@ -65,6 +65,11 @@ behind it are in Roda's `docs/ROADMAP.md`, section 3az (cards 3320-3329).
   account: none was available on the build PC.
 - **Microsoft Entra ID** sign-in in the browser is an extra choice on the SQL Server kind (Azure SQL); Microsoft's ODBC
   driver does the sign-in. Not tried against Azure.
+- **Sign-in through the command-line tools** is a third choice for both services. Databricks: Quaero runs
+  `databricks auth token` for the host each time it connects and hands the token to the driver; you sign in to the CLI
+  first (`databricks auth login`). Snowflake: you give the name of a connection in the Snowflake CLI's
+  `connections.toml`, and Quaero reads it each time it connects. Quaero keeps no token and copies no password. Not tried
+  against a real account.
 - **The look** follows Roda's design rules: Jost, cut corners, raised buttons and thin double lines.
 
 Command-line tools that go with these services (not part of Quaero, installed by the user):
