@@ -71,7 +71,11 @@
             <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export..." Click="OnExport" IsEnabled="False" Margin="0" />
             <ComboBox x:Name="SeparatorBox" DockPanel.Dock="Right" Width="110" Margin="0,0,6,0"
                       ToolTip="The separator for a CSV export" />
-            <TextBlock DockPanel.Dock="Right" Text="CSV separator" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBlock DockPanel.Dock="Right" Text="CSV separator" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <!-- 3684B: a file for an AI tool: written to a folder you pick, its path put on the clipboard -->
+            <Button x:Name="AiButton" DockPanel.Dock="Right" Content="Save for an AI tool..." Click="OnSaveForAi" IsEnabled="False" Margin="0,0,16,0"
+                    ToolTip="Writes the result to a file in a folder you pick and copies the file's path, to give to an AI tool" />
+            <ComboBox x:Name="AiFormatBox" DockPanel.Dock="Right" Width="80" Margin="0,0,6,0" ToolTip="The file type for an AI tool" />
             <!-- 3692: last, so it takes what the right-hand controls leave; read-only but selectable, and the tooltip shows a long error whole -->
             <TextBox x:Name="Status" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" VerticalAlignment="Center"
                      ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"

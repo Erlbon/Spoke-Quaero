@@ -223,6 +223,21 @@ public sealed class QueryEngineTests : IDisposable
     }
 
     [Fact]
+    public void ParquetExportHoldsEveryRowOfTheResult()
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, 3000).Select(i => $"{i};name {i}"));
+        _engine.Open(WriteCsv("people.csv", "id;name\n" + lines + "\n"));
+        _engine.Run("select id, name from people where id > 1000 order by id desc");
+        var output = Path.Combine(_dir, "out.parquet");
+
+        _engine.ExportParquet(output);
+
+        _engine.Run($"select count(*) as n, min(id) as low, max(id) as high from read_parquet('{output.Replace("'", "''")}')");
+        var row = _engine.GetRows(0, 1)[0];
+        Assert.Equal(new object?[] { 2000L, 1001L, 3000L }.Select(v => v?.ToString()), row.Select(v => v?.ToString()));
+    }
+
+    [Fact]
     public void ADecimalCommaIsReadAsANumberAndWrittenBackAsAComma()
     {
         var source = _engine.Open(WriteCsv("beløp.csv", "navn;beløp\nÅse;12,5\nBo;3,25\n"));

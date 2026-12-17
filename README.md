@@ -41,6 +41,9 @@ behind it are in Roda's `docs/ROADMAP.md`, section 3az (cards 3320-3329).
 - **Run on** chooses where the SQL runs: on the opened files (DuckDB), or on a server, in that server's own SQL. A
   server's rows are copied into DuckDB, so the grid and Export work as for a CSV. The fetch shows its row count and can be
   cancelled; it stops by itself, keeping nothing, when the PC has less than 1 GB of free memory left.
+- **Save for an AI tool...** writes all rows of the result to a file in a folder you pick, CSV or Parquet (chosen in the
+  box beside it), and puts the file's path on the clipboard, to give to an AI tool. A CSV file always has a comma and
+  a decimal point.
 - **Keep as table...** keeps the last result as a table, which later queries on the files can join with the CSVs.
 - **Read-only** is the default: a connection runs only a single select or with query, unless Allow changes is ticked in
   its settings. This is a look at the words of the SQL, not a parser; the real guard is a read-only login on the server.
