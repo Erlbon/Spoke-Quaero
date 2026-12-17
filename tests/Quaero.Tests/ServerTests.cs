@@ -76,7 +76,8 @@ public sealed class ServerTests : IDisposable
         Assert.Contains("Server={org-acct.snowflakecomputing.com};Uid={me};Pwd={pw};Database={SALES};Warehouse={WH};Role={ANALYST};", snowflake.ConnectionString("pw"));
         Assert.Contains("Authenticator=externalbrowser;", (snowflake with { BrowserSignIn = true }).ConnectionString(null));
         Assert.DoesNotContain("Pwd=", (snowflake with { BrowserSignIn = true }).ConnectionString(null));
-        Assert.Contains("Host={adb-1.azuredatabricks.net};Port=443;HTTPPath={/sql/1.0/warehouses/abc};SSL=1;AuthMech=3;Uid=token;Pwd={tok};Catalog={main};Schema={default};", databricks.ConnectionString("tok"));
+        Assert.Contains("Host={adb-1.azuredatabricks.net};Port=443;HTTPPath={/sql/1.0/warehouses/abc};SSL=1;ThriftTransport=2;AuthMech=3;Uid=token;Pwd={tok};Catalog={main};Schema={default};", databricks.ConnectionString("tok"));
+        Assert.Contains("AuthMech=11;Auth_Flow=0;Auth_AccessToken={cli-token};", (databricks with { CliSignIn = true }).ConnectionString("cli-token"));
         Assert.Contains("AuthMech=11;Auth_Flow=2;EnableTokenCache=0;", (databricks with { BrowserSignIn = true }).ConnectionString(null));
     }
 

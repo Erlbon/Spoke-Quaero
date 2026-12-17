@@ -21,7 +21,8 @@ public enum ServerKind { SqlServer, OdbcDriver, OdbcText, Snowflake, Databricks 
 public sealed record ServerConnection(
     string Name, ServerKind Kind, string Server = "", string Database = "", string Driver = "", string Text = "",
     bool WindowsSignIn = true, string User = "", bool TrustCertificate = false, bool AllowChanges = false,
-    string Schema = "", string Warehouse = "", string Role = "", string HttpPath = "", bool BrowserSignIn = false)
+    string Schema = "", string Warehouse = "", string Role = "", string HttpPath = "", bool BrowserSignIn = false,
+    bool CliSignIn = false)
 {
     private const string DefaultSqlServerDriver = "ODBC Driver 18 for SQL Server";
     private const string DefaultSnowflakeDriver = "Snowflake ODBC";
@@ -61,8 +62,11 @@ public sealed record ServerConnection(
 
     // EnableTokenCache=0 is 3364A (a browser sign-in is not remembered); the beta driver documents it, the 2.x driver's docs do not say
     private string Databricks(string? password) =>
-        $"Driver={Braced(MakerDriver(DatabricksPattern, DefaultDatabricksDriver))};Host={Braced(Server)};Port=443;HTTPPath={Braced(HttpPath)};SSL=1;"
-        + (BrowserSignIn ? "AuthMech=11;Auth_Flow=2;EnableTokenCache=0;" : $"AuthMech=3;Uid=token;Pwd={Braced(password ?? "")};")
+        $"Driver={Braced(MakerDriver(DatabricksPattern, DefaultDatabricksDriver))};Host={Braced(Server)};Port=443;HTTPPath={Braced(HttpPath)};SSL=1;ThriftTransport=2;"
+        // with CliSignIn the "password" is the OAuth token the Databricks CLI gave (3369C), passed through
+        + (CliSignIn ? $"AuthMech=11;Auth_Flow=0;Auth_AccessToken={Braced(password ?? "")};"
+            : BrowserSignIn ? "AuthMech=11;Auth_Flow=2;EnableTokenCache=0;"
+            : $"AuthMech=3;Uid=token;Pwd={Braced(password ?? "")};")
         + Optional("Catalog", Database) + Optional("Schema", Schema);
 
     private static string Optional(string key, string value) => value.Length > 0 ? $"{key}={Braced(value)};" : "";
@@ -107,6 +111,7 @@ public sealed record ServerConnection(
                 $"The ODBC driver \"{driver}\" is not installed. Quaero is a 64-bit program, so only 64-bit drivers count; install the maker's 64-bit driver"
                 + (DriverPage(Kind) is { } page ? $" ({page})" : "") + " and try again.");
 
+        if (CliSignIn) password = DatabricksCli.Token(Server);
         var connection = new OdbcConnection(ConnectionString(password));
         try
         {

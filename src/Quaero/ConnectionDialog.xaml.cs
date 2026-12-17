@@ -52,20 +52,20 @@ public partial class ConnectionDialog : Window
     private static string[] SignInChoices(ServerKind kind) => kind switch
     {
         ServerKind.Snowflake => new[] { "User name and password", "Your browser" },
-        ServerKind.Databricks => new[] { "Access token", "Your browser" },
+        ServerKind.Databricks => new[] { "Access token", "Your browser", "Databricks CLI sign-in" },
         ServerKind.SqlServer => new[] { "Windows account", "User name and password", "Microsoft Entra ID (browser)" },
         _ => new[] { "Windows account", "User name and password" },
     };
 
     private static int SignInIndex(ServerConnection c) =>
-        IsMaker(c.Kind) ? (c.BrowserSignIn ? 1 : 0) : c.BrowserSignIn ? 2 : c.WindowsSignIn ? 0 : 1;
+        c.CliSignIn ? 2 : IsMaker(c.Kind) ? (c.BrowserSignIn ? 1 : 0) : c.BrowserSignIn ? 2 : c.WindowsSignIn ? 0 : 1;
 
-    /// <summary>The box's choice read as what it means: a sign-in in the browser, or a typed secret (password or token).</summary>
-    private (bool Browser, bool Secret) SignInMeaning()
+    /// <summary>The box's choice read as what it means: a sign-in in the browser, one through the Databricks CLI, or a typed secret (password or token).</summary>
+    private (bool Browser, bool Secret, bool Cli) SignInMeaning()
     {
         var kind = (ServerKind)KindBox.SelectedIndex;
         var index = SignInBox.SelectedIndex;
-        return IsMaker(kind) ? (index == 1, index == 0) : (index == 2, index == 1);
+        return IsMaker(kind) ? (index == 1, index == 0, kind == ServerKind.Databricks && index == 2) : (index == 2, index == 1, false);
     }
 
     private void OnKindChanged(object sender, SelectionChangedEventArgs e)
@@ -82,7 +82,7 @@ public partial class ConnectionDialog : Window
     {
         if (KindBox.SelectedIndex < 0 || SignInBox.SelectedIndex < 0) return;
         var kind = (ServerKind)KindBox.SelectedIndex;
-        var (browser, secret) = SignInMeaning();
+        var (browser, secret, cli) = SignInMeaning();
         var text = kind == ServerKind.OdbcText;
         var snowflake = kind == ServerKind.Snowflake;
         var databricks = kind == ServerKind.Databricks;
@@ -100,32 +100,37 @@ public partial class ConnectionDialog : Window
         PasswordRow.Visibility = Show(!text && secret);
         PasswordLabel.Text = databricks ? "Access token" : "Password";
         TrustBox.Visibility = Show(kind == ServerKind.SqlServer);
-        Note.Text = !browser ? ""
+        Note.Text = cli ? "Quaero asks your Databricks CLI for a token each time it connects, and keeps none. Sign in to the CLI first: databricks auth login --host <this host>."
+            : !browser ? ""
             : "A browser window opens when you connect. "
               + (snowflake ? "Snowflake's driver may remember the sign-in on its own; Quaero found no setting to stop that."
                 : databricks ? "Quaero asks the driver not to remember the sign-in."
                 : "Use your Microsoft Entra ID account name as the user name.");
         Note.Visibility = Show(Note.Text.Length > 0);
-        DriverPageButton.Visibility = Show(IsMaker(kind) && !ServerConnection.MakerDriverInstalled(kind));
+        var needCli = cli && DatabricksCli.Find() == null;
+        DriverPageButton.Content = needCli ? "Get the Databricks CLI..." : "Get the driver...";
+        DriverPageButton.Visibility = Show(needCli || (IsMaker(kind) && !ServerConnection.MakerDriverInstalled(kind)));
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnDriverPage(object sender, RoutedEventArgs e)
     {
-        if (ServerConnection.DriverPage((ServerKind)KindBox.SelectedIndex) is { } page)
-            Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
+        var page = SignInMeaning().Cli && DatabricksCli.Find() == null
+            ? DatabricksCli.DownloadPage
+            : ServerConnection.DriverPage((ServerKind)KindBox.SelectedIndex);
+        if (page != null) Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
     }
 
     private ServerConnection Build()
     {
         var kind = (ServerKind)KindBox.SelectedIndex;
-        var (browser, secret) = SignInMeaning();
+        var (browser, secret, cli) = SignInMeaning();
         return new(
             NameBox.Text.Trim(), kind, ServerBox.Text.Trim(), DatabaseBox.Text.Trim(),
             DriverBox.Text.Trim(), TextBox.Text.Trim(), !IsMaker(kind) && !browser && !secret, UserBox.Text.Trim(),
             TrustBox.IsChecked == true, ChangesBox.IsChecked == true,
-            SchemaBox.Text.Trim(), WarehouseBox.Text.Trim(), RoleBox.Text.Trim(), HttpPathBox.Text.Trim(), browser);
+            SchemaBox.Text.Trim(), WarehouseBox.Text.Trim(), RoleBox.Text.Trim(), HttpPathBox.Text.Trim(), browser, cli);
     }
 
     private string? EffectivePassword => Password.Length > 0 ? Password : _savedPassword;
