@@ -81,6 +81,18 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public void SqlServerCanSignInWithMicrosoftEntraIdInTheBrowserWithoutAPassword()
+    {
+        var azure = new ServerConnection("n", ServerKind.SqlServer, "x.database.windows.net", "db", WindowsSignIn: false, User: "me@firm.no", BrowserSignIn: true);
+
+        var text = azure.ConnectionString(null);
+
+        Assert.Contains("Authentication=ActiveDirectoryInteractive;Uid={me@firm.no};", text);
+        Assert.DoesNotContain("Pwd=", text);
+        Assert.DoesNotContain("Trusted_Connection", text);
+    }
+
+    [Fact]
     public void ADatabricksAccessTokenNeverReachesTheFile()
     {
         var path = Path.Combine(_dir, "connections.json");

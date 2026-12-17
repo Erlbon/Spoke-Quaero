@@ -12,7 +12,7 @@ dotnet publish src\Quaero\Quaero.csproj -c Release -r win-x64 --self-contained t
 if ($LASTEXITCODE -ne 0) { throw "Publishing Quaero failed." }
 
 Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, README.md, part.json $dir -Force
-foreach ($need in 'Quaero.exe', 'duckdb.dll', 'part.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+foreach ($need in 'Quaero.exe', 'duckdb.dll', 'part.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'Jost-OFL.txt') {
     if (-not (Test-Path (Join-Path $dir $need))) { throw "$need is missing from the release folder." }
 }
 

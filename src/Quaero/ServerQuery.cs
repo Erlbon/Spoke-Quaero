@@ -15,7 +15,8 @@ public enum ServerKind { SqlServer, OdbcDriver, OdbcText, Snowflake, Databricks 
 /// A saved way into one database (3352A). The password is not part of it: it lives in Windows' Credential Manager
 /// (3z, 3353A), and the connection text of an ODBC connection is saved without its PWD part. For Snowflake, Server is
 /// the account and Database/Schema/Warehouse/Role are optional; for Databricks, Server is the host, Database the catalog,
-/// and the password is the access token (3362A). BrowserSignIn is 3363A's "your browser" for those two.
+/// and the password is the access token (3362A). BrowserSignIn is 3363A's "your browser" for those two, and 3369B's Microsoft
+/// Entra ID sign-in in the browser for the SQL Server kind (Azure SQL), which the driver itself carries out.
 /// </summary>
 public sealed record ServerConnection(
     string Name, ServerKind Kind, string Server = "", string Database = "", string Driver = "", string Text = "",
@@ -76,7 +77,9 @@ public sealed record ServerConnection(
     private string Odbc(string driver, string? password) =>
         $"Driver={Braced(driver)};Server={Braced(Server)};"
         + (Database.Length > 0 ? $"Database={Braced(Database)};" : "")
-        + (WindowsSignIn ? "Trusted_Connection=yes;" : $"Uid={Braced(User)};Pwd={Braced(password ?? "")};");
+        + (BrowserSignIn ? $"Authentication=ActiveDirectoryInteractive;Uid={Braced(User)};"
+            : WindowsSignIn ? "Trusted_Connection=yes;"
+            : $"Uid={Braced(User)};Pwd={Braced(password ?? "")};");
 
     /// <summary>Microsoft's newest "ODBC Driver N for SQL Server" among the installed drivers, if any.</summary>
     public static string? SqlServerDriver(IEnumerable<string> installed) =>
