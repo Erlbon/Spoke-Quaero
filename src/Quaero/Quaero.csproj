@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />
-    <None Include="Fonts\Jost-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fonts\Jost-OFL.txt" Link="Jost-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
