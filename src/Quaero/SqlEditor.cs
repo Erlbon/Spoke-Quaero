@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Windows.Media;
 using System.Xml;
+using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Rendering;
 using ICSharpCode.AvalonEdit.CodeCompletion;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
@@ -75,6 +78,31 @@ public static class SqlWords
     }
 
     /// <summary>
+    /// The bracket next to the caret (the one before it, else the one after it) and its partner, as offsets; null when
+    /// there is none or it has no partner. Brackets inside strings and comments count like any other.
+    /// </summary>
+    public static (int Bracket, int Partner)? MatchingBracket(string text, int caret)
+    {
+        foreach (var at in new[] { caret - 1, caret })
+        {
+            if (at < 0 || at >= text.Length) continue;
+            var open = "([{".IndexOf(text[at]);
+            var close = ")]}".IndexOf(text[at]);
+            if (open < 0 && close < 0) continue;
+            var step = open >= 0 ? 1 : -1;
+            var same = text[at];
+            var other = open >= 0 ? ")]}"[open] : "([{"[close];
+            var depth = 0;
+            for (var i = at; i >= 0 && i < text.Length; i += step)
+            {
+                if (text[i] == same) depth++;
+                else if (text[i] == other && --depth == 0) return (at, i);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// What the box offers for a prefix: the names of the opened files, sheets, kept results and the server tables already
     /// opened in the tree, their columns, then the SQL words. Each name once, those that start with the prefix only.
     /// </summary>
@@ -114,4 +142,33 @@ public sealed class SqlCompletion : ICompletionData
 
     public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) =>
         textArea.Document.Replace(completionSegment, _insert);
+}
+
+sealed class BracketHighlighter : IBackgroundRenderer
+{
+    static readonly Brush Fill = Freeze(new SolidColorBrush(Color.FromArgb(70, 0x18, 0x5F, 0xA5)));
+    readonly TextEditor _editor;
+
+    public BracketHighlighter(TextEditor editor)
+    {
+        _editor = editor;
+        editor.TextArea.Caret.PositionChanged += (_, _) => editor.TextArea.TextView.InvalidateLayer(Layer);
+        editor.TextArea.TextView.BackgroundRenderers.Add(this);
+    }
+
+    public KnownLayer Layer => KnownLayer.Selection;
+
+    public void Draw(TextView textView, DrawingContext context)
+    {
+        var pair = SqlWords.MatchingBracket(_editor.Text, _editor.CaretOffset);
+        if (pair is null) return;
+        foreach (var offset in new[] { pair.Value.Bracket, pair.Value.Partner })
+        {
+            var segment = new TextSegment { StartOffset = offset, Length = 1 };
+            foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
+                context.DrawRectangle(Fill, null, rect);
+        }
+    }
+
+    static Brush Freeze(Brush brush) { brush.Freeze(); return brush; }
 }
