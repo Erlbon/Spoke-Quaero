@@ -16,6 +16,7 @@ no code of theirs is copied into this repository. Licences and copyright lines w
 | DocumentFormat.OpenXml and DocumentFormat.OpenXml.Framework | 3.1.1 | © Microsoft Corporation |
 | ExcelNumberFormat | 1.1.0 | The ExcelNumberFormat developers |
 | RBush.Signed | 4.0.0 | Copyright © 2017-2024 Turning Code, LLC (and others) |
+| AvalonEdit (the SQL box; licence and copyright line read from its `.nuspec` on 17 Dec 2026) | 6.3.1.120 | Copyright 2000-2025 AlphaSierraPapa for the SharpDevelop Team |
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

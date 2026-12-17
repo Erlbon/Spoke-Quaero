@@ -81,6 +81,25 @@ public sealed class QueryEngineTests : IDisposable
     }
 
     [Fact]
+    public void SortingReordersTheWholeResultForTheGridKeepAndExportAlike()
+    {
+        _engine.Open(WriteCsv("t.csv", "id,name\n1,bo\n2,\n3,al\n4,cy\n"));
+        _engine.Run("select * from t order by id");
+
+        _engine.SortResult(1, false, default, 0);
+        Assert.Equal(new[] { "al", "bo", "cy", null }, _engine.GetRows(0, 10).Select(r => (string?)r[1]));
+
+        _engine.SortResult(1, true, default, 0);
+        Assert.Equal(new[] { "cy", "bo", "al", null }, _engine.GetRows(0, 10).Select(r => (string?)r[1]));
+
+        var kept = _engine.KeepResult("sorted");
+        _engine.ExportCsv(Path.Combine(_dir, "out.csv"), ',', '.');
+        Assert.Equal(new[] { "id,name", "4,cy", "1,bo", "3,al", "2," }, File.ReadAllLines(Path.Combine(_dir, "out.csv")));
+        Assert.Equal(4, _engine.Run($"select * from {kept}").RowCount);
+        Assert.Contains("free memory", Assert.Throws<InvalidOperationException>(() => _engine.SortResult(0, false, default, long.MaxValue / 2)).Message);
+    }
+
+    [Fact]
     public void AFilesColumnsAreListedWithTheirTypes()
     {
         _engine.Open(WriteCsv("t.csv", "id,name\n1,Ann\n"));

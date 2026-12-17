@@ -334,6 +334,32 @@ public sealed class QueryEngine : IDisposable
         return name;
     }
 
+    /// <summary>
+    /// 3374A: puts the whole result in the order of one column (nulls last, ties in their former order). The result table is
+    /// rebuilt in that order, so the grid's pages, Keep and Export all follow the order shown.
+    /// </summary>
+    public void SortResult(int column, bool descending, CancellationToken cancel = default, long minFreeBytes = 1L << 30)
+    {
+        var result = Result ?? throw new InvalidOperationException("There is no result to sort.");
+        if (FreeMemoryBytes() < (ulong)minFreeBytes)
+            throw new InvalidOperationException(
+                "Sorting needs more free memory than the PC has left. Close other programs, or write the order in the SQL.");
+        var sorted = $"{ResultTable}_sorted";
+        Execute($"DROP TABLE IF EXISTS {sorted}");
+        try
+        {
+            Execute($"CREATE TEMP TABLE {sorted} AS SELECT * FROM {ResultTable} " +
+                    $"ORDER BY {Quote(result.Columns[column])} {(descending ? "DESC" : "ASC")} NULLS LAST, rowid", cancel);
+        }
+        catch (DuckDBException) when (cancel.IsCancellationRequested)
+        {
+            Execute($"DROP TABLE IF EXISTS {sorted}");
+            throw new OperationCanceledException(cancel);
+        }
+        Execute($"DROP TABLE {ResultTable}");
+        Execute($"ALTER TABLE {sorted} RENAME TO {ResultTable}");
+    }
+
     /// <summary>Rows <paramref name="offset"/> to offset+count of the last result, in the query's order.</summary>
     public object?[][] GetRows(long offset, int count)
     {

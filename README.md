@@ -99,6 +99,20 @@ Command-line tools that go with these services (not part of Quaero, installed by
 
 Not tried: reading a server's columns against a real server.
 
+## What it does (fifth slice, 17 Dec 2026): a better SQL box, and sorting
+
+- **The SQL box** shows line numbers and colours: keywords blue, strings green, numbers brown, comments grey. It is
+  [AvalonEdit](https://github.com/icsharpcode/AvalonEdit) (MIT licence).
+- **Completion.** After three letters of a word, or at Ctrl+Space, a list offers the names of the opened files, sheets
+  and kept results, their columns, the server tables and columns you have already opened in the tree, and SQL words.
+  Enter or Tab takes one. It never asks a server by itself: a server's names appear once you have opened them in the
+  tree.
+- **Sorting.** A click on a column header sorts the whole result by that column, a second click flips it; empty values
+  come last. Keep as table and Export follow the order shown. Sorting copies the result, so it is refused, with a hint
+  to write the order in the SQL, when the PC has less than 1 GB of free memory.
+
+Not built: matching brackets. Not tried by hand: the colours and the completion list.
+
 ## Build and test
 
 ```powershell

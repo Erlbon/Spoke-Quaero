@@ -15,6 +15,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ICSharpCode.AvalonEdit.CodeCompletion;
 using Microsoft.Win32;
 
 namespace Quaero;
@@ -106,10 +107,14 @@ public partial class MainWindow : Window
     private bool _switching;
     private int _nextTab;
     private char _decimalSign = '.';
+    private CompletionWindow? _completion;
+    private readonly Dictionary<string, IReadOnlyList<(string Name, string Type)>> _fileColumns = new();
 
     public MainWindow(string[] files)
     {
         InitializeComponent();
+        SqlBox.SyntaxHighlighting = SqlWords.Highlighting();
+        SqlBox.TextArea.TextEntered += OnSqlTextEntered;
         SeparatorBox.ItemsSource = Separators.Select(s => s.Label).ToList();
         SeparatorBox.SelectedIndex = 0;
         _tick.Tick += (_, _) => ShowActivity();
@@ -173,10 +178,67 @@ public partial class MainWindow : Window
         _switching = false;
     }
 
-    private void OnSqlChanged(object sender, TextChangedEventArgs e)
+    private void OnSqlChanged(object? sender, EventArgs e)
     {
         if (_switching || Current is not { } tab) return;
         tab.Sql = SqlBox.Text;
+    }
+
+    // ---- completion (3371B): after a few letters, or Ctrl+Space ----
+
+    private void OnSqlTextEntered(object sender, TextCompositionEventArgs e)
+    {
+        if (_completion == null && e.Text.Length == 1 && (char.IsLetterOrDigit(e.Text[0]) || e.Text[0] == '_')) ShowCompletion(3);
+    }
+
+    private void OnSqlKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.Control) return;
+        e.Handled = true;
+        ShowCompletion(0);
+    }
+
+    private void ShowCompletion(int minPrefix)
+    {
+        var area = SqlBox.TextArea;
+        var start = SqlWords.WordStart(SqlBox.Text, area.Caret.Offset);
+        var prefix = SqlBox.Text[start..area.Caret.Offset];
+        if (prefix.Length < minPrefix) return;
+        var offers = SqlWords.Offers(prefix, KnownNames());
+        if (offers.Count == 0) return;
+        var window = new CompletionWindow(area) { StartOffset = start };
+        foreach (var offer in offers) window.CompletionList.CompletionData.Add(offer);
+        window.CompletionList.SelectItem(prefix);
+        _completion = window;
+        window.Closed += (_, _) => _completion = null;
+        window.Show();
+    }
+
+    /// <summary>
+    /// What Quaero already knows by name, without asking a server: the opened files, sheets and kept results with their
+    /// columns, and the server tables and columns already opened in the tree.
+    /// </summary>
+    private IEnumerable<SqlCompletion> KnownNames()
+    {
+        foreach (var name in _engine.Sources.Select(s => s.Name).Concat(_engine.KeptTables))
+            yield return new SqlCompletion(name, "table");
+        foreach (var (table, columns) in _fileColumns)
+            foreach (var column in columns)
+                yield return new SqlCompletion(column.Name, $"column of {table}", AsName(column.Name));
+        foreach (var server in ServerTree.Items.OfType<TreeViewItem>().Where(n => n.Tag is ServerConnection))
+            foreach (var node in server.Items.OfType<TreeViewItem>().Where(n => n.Tag is TableNode))
+            {
+                var table = (TableNode)node.Tag;
+                yield return new SqlCompletion(table.Name, $"table on {table.Server?.Name}");
+                foreach (var column in node.Items.OfType<TreeViewItem>().Where(n => n.Tag is ColumnNode))
+                    yield return new SqlCompletion(((ColumnNode)column.Tag).Name, $"column of {table.Name}", AsName(((ColumnNode)column.Tag).Name));
+            }
+    }
+
+    private void CacheColumns()
+    {
+        foreach (var name in _engine.Sources.Select(s => s.Name).Concat(_engine.KeptTables))
+            if (!_fileColumns.ContainsKey(name)) _fileColumns[name] = _engine.ColumnsOf(name);
     }
 
     private void OnTargetChanged(object sender, SelectionChangedEventArgs e)
@@ -318,6 +380,12 @@ public partial class MainWindow : Window
                     return;
                 }
             }
+            // the columns are read once here, for the completion list
+            await Working("Reading the columns...", () =>
+            {
+                CacheColumns();
+                return 0;
+            });
         }
         finally
         {
@@ -585,6 +653,7 @@ public partial class MainWindow : Window
         var name = AskName("result");
         if (name == null) return;
         _engine.KeepResult(name);
+        CacheColumns();
         ReloadServers();
     }
 
@@ -637,6 +706,50 @@ public partial class MainWindow : Window
         Status.Text = result.Columns.Count == 0
             ? $"Done · {result.Elapsed.TotalSeconds:0.00} s"
             : $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · {result.Elapsed.TotalSeconds:0.00} s";
+    }
+
+    /// <summary>3374A: a click on a header sorts the whole result by that column (a second click flips it); the engine does the sorting.</summary>
+    private void OnGridSorting(object? sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        if (_busy) return;
+        var index = Grid.Columns.IndexOf(e.Column);
+        var descending = e.Column.SortDirection == System.ComponentModel.ListSortDirection.Ascending;
+        _ = SortAsync(index, descending);
+    }
+
+    private async Task SortAsync(int index, bool descending)
+    {
+        var column = Grid.Columns[index];
+        var name = _engine.Result!.Columns[index];
+        using var cancel = new CancellationTokenSource();
+        _cancel = cancel;
+        SetBusy(true);
+        StartActivity($"Sorting by {name}...");
+        CancelButton.Visibility = Visibility.Visible;
+        try
+        {
+            await Task.Run(() => _engine.SortResult(index, descending, cancel.Token));
+            StopActivity();
+            var result = _engine.Result!;
+            Grid.ItemsSource = new RowPages(result.RowCount, _engine.GetRows);
+            foreach (var other in Grid.Columns) other.SortDirection = null;
+            column.SortDirection = descending ? System.ComponentModel.ListSortDirection.Descending : System.ComponentModel.ListSortDirection.Ascending;
+            Status.Foreground = Brushes.Black;
+            Status.Text = $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · sorted by {name} {(descending ? "descending" : "ascending")} in {Elapsed(_activity.Elapsed)}";
+        }
+        catch (Exception ex)
+        {
+            StopActivity();
+            ShowError(cancel.IsCancellationRequested ? "Cancelled." : ex.Message);
+        }
+        finally
+        {
+            StopActivity();
+            CancelButton.Visibility = Visibility.Collapsed;
+            _cancel = null;
+            SetBusy(false);
+        }
     }
 
     private async void OnExport(object sender, RoutedEventArgs e)
