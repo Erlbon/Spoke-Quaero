@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using ClosedXML.Excel;
 using DuckDB.NET.Data;
 
@@ -31,7 +34,11 @@ public sealed class QueryEngine : IDisposable
 
     public QueryEngine() => _db.Open();
 
+    private readonly List<string> _kept = new();
+
     public IReadOnlyList<CsvSource> Sources => _sources;
+
+    public IReadOnlyList<string> KeptTables => _kept;
 
     public QueryResult? Result { get; private set; }
 
@@ -98,6 +105,142 @@ public sealed class QueryEngine : IDisposable
         }
         var count = Convert.ToInt64(Scalar($"SELECT count(*) FROM {ResultTable}"));
         return Result = new QueryResult(columns, count, DateTime.UtcNow - started);
+    }
+
+    /// <summary>
+    /// Runs the SQL on a server and copies its rows into the result table (3330A), so the grid and export work as for a CSV.
+    /// <paramref name="progress"/> gets the row count every few thousand rows (3335C).
+    /// </summary>
+    public QueryResult RunServer(ServerConnection server, string? password, string sql, CancellationToken cancel, Action<long>? progress = null)
+    {
+        if (!server.AllowChanges && !ReadOnlyGuard.IsReadOnly(sql))
+            throw new InvalidOperationException(
+                "This connection is read-only, and Quaero runs only a single select or with query on it. Allow changes in the connection's settings to run this.");
+        using var connection = server.Open(password);
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.CommandTimeout = 0;
+        using var registration = cancel.Register(cmd.Cancel);
+        using var reader = cmd.ExecuteReader();
+        return Load(reader, cancel, progress);
+    }
+
+    /// <summary>Copies a reader's rows into the result table; stops, and keeps nothing, on cancel or when the PC has less than <paramref name="minFreeBytes"/> of free memory left (3335C).</summary>
+    public QueryResult Load(DbDataReader reader, CancellationToken cancel, Action<long>? progress = null, long minFreeBytes = 1L << 30)
+    {
+        var started = DateTime.UtcNow;
+        Result = null;
+        Execute($"DROP TABLE IF EXISTS {ResultTable}");
+        if (reader.FieldCount == 0) return Result = new QueryResult(Array.Empty<string>(), 0, DateTime.UtcNow - started);
+
+        var schema = reader.GetSchemaTable()!;
+        var names = new List<string>();
+        var kinds = new List<ColumnKind>();
+        var definitions = new List<string>();
+        for (var c = 0; c < reader.FieldCount; c++)
+        {
+            var name = UniqueName(reader.GetName(c) is { Length: > 0 } n ? n : $"column{c + 1}", names);
+            var row = schema.Rows[c];
+            var (type, kind) = ColumnFor(reader.GetFieldType(c), row["NumericPrecision"] as short?, row["NumericScale"] as short?);
+            names.Add(name);
+            kinds.Add(kind);
+            definitions.Add($"{Quote(name)} {type}");
+        }
+        Execute($"CREATE TEMP TABLE {ResultTable} ({string.Join(", ", definitions)})");
+
+        long count = 0;
+        try
+        {
+            using (var appender = _db.CreateAppender("temp", "main", ResultTable))
+            {
+                while (reader.Read())
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    var row = appender.CreateRow();
+                    for (var c = 0; c < kinds.Count; c++)
+                    {
+                        if (reader.IsDBNull(c)) row.AppendNullValue();
+                        else Append(row, reader.GetValue(c), kinds[c]);
+                    }
+                    row.EndRow();
+                    if (++count % 5000 != 0) continue;
+                    progress?.Invoke(count);
+                    if (FreeMemoryBytes() < (ulong)minFreeBytes)
+                        throw new InvalidOperationException(
+                            $"Stopped after {count:N0} rows: the PC's free memory is nearly used up. Add a where or a top to the query, or export it from the server's own tools.");
+                }
+            }
+        }
+        catch
+        {
+            Execute($"DROP TABLE IF EXISTS {ResultTable}");
+            throw;
+        }
+        return Result = new QueryResult(names, count, DateTime.UtcNow - started);
+    }
+
+    private enum ColumnKind { Bool, Short, Int, Long, Float, Double, Decimal, DecimalAsDouble, DateTime, Text }
+
+    private static (string Type, ColumnKind Kind) ColumnFor(Type type, short? precision, short? scale)
+    {
+        if (type == typeof(bool)) return ("BOOLEAN", ColumnKind.Bool);
+        if (type == typeof(byte) || type == typeof(short)) return ("SMALLINT", ColumnKind.Short);
+        if (type == typeof(int)) return ("INTEGER", ColumnKind.Int);
+        if (type == typeof(long)) return ("BIGINT", ColumnKind.Long);
+        if (type == typeof(float)) return ("FLOAT", ColumnKind.Float);
+        if (type == typeof(double)) return ("DOUBLE", ColumnKind.Double);
+        if (type == typeof(DateTime)) return ("TIMESTAMP", ColumnKind.DateTime);
+        if (type == typeof(decimal))
+            // an unbounded number (Oracle's NUMBER with no precision) comes as a double; the rest keep every digit
+            return precision is > 0 and <= 38 && scale is >= 0 && scale <= precision
+                ? ($"DECIMAL({precision},{scale})", ColumnKind.Decimal)
+                : ("DOUBLE", ColumnKind.DecimalAsDouble);
+        return ("VARCHAR", ColumnKind.Text);
+    }
+
+    private static void Append(IDuckDBAppenderRow row, object value, ColumnKind kind)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        switch (kind)
+        {
+            case ColumnKind.Bool: row.AppendValue(Convert.ToBoolean(value, inv)); break;
+            case ColumnKind.Short: row.AppendValue(Convert.ToInt16(value, inv)); break;
+            case ColumnKind.Int: row.AppendValue(Convert.ToInt32(value, inv)); break;
+            case ColumnKind.Long: row.AppendValue(Convert.ToInt64(value, inv)); break;
+            case ColumnKind.Float: row.AppendValue(Convert.ToSingle(value, inv)); break;
+            case ColumnKind.Double:
+            case ColumnKind.DecimalAsDouble: row.AppendValue(Convert.ToDouble(value, inv)); break;
+            case ColumnKind.Decimal: row.AppendValue(Convert.ToDecimal(value, inv)); break;
+            case ColumnKind.DateTime: row.AppendValue(Convert.ToDateTime(value, inv)); break;
+            default: row.AppendValue(value is byte[] bytes ? "0x" + Convert.ToHexString(bytes) : Convert.ToString(value, inv) ?? ""); break;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatus
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+
+    private static ulong FreeMemoryBytes()
+    {
+        var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+        return GlobalMemoryStatusEx(ref status) ? status.AvailPhys : ulong.MaxValue;
+    }
+
+    /// <summary>3331B: keeps the last result as a table of its own, so later queries can join it with the CSVs.</summary>
+    public string KeepResult(string requestedName)
+    {
+        if (Result is null) throw new InvalidOperationException("There is no result to keep.");
+        var name = UniqueName(TableName(requestedName), _sources.Select(s => s.Name).Concat(_kept));
+        Execute($"CREATE TABLE {Quote(name)} AS SELECT * FROM {ResultTable} ORDER BY rowid");
+        _kept.Add(name);
+        return name;
     }
 
     /// <summary>Rows <paramref name="offset"/> to offset+count of the last result, in the query's order.</summary>

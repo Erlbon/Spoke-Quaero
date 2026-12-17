@@ -10,6 +10,7 @@ no code of theirs is copied into this repository. Licences and copyright lines w
 |---|---|---|
 | DuckDB (inside DuckDB.NET.Bindings.Full, `duckdb.dll`) | as DuckDB.NET 2.0.1 ships it | Copyright 2018-2022 Stichting DuckDB Foundation |
 | DuckDB.NET.Data.Full and DuckDB.NET.Bindings.Full | 2.0.1 | Copyright (c) 2020 Giorgi Dalakishvili |
+| System.Data.Odbc | 11.0.1 | © Microsoft Corporation. All rights reserved. |
 | ClosedXML | 0.105.0 | The ClosedXML authors: Jan Havlíček, Francois Botha, Aleksei Pankratev, Manuel de Leon, Amir Ghezelbash |
 | ClosedXML.Parser | 2.0.0 | Jan Havlíček |
 | DocumentFormat.OpenXml and DocumentFormat.OpenXml.Framework | 3.1.1 | © Microsoft Corporation |

@@ -43,18 +43,33 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource Pane}">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Files" FontWeight="SemiBold" Margin="6,4" />
-                    <Button DockPanel.Dock="Bottom" Content="Open..." Command="{x:Static ApplicationCommands.Open}"
-                            HorizontalAlignment="Left" Margin="6" />
-                    <ListBox x:Name="SourceList" BorderThickness="0" Background="Transparent" MouseDoubleClick="OnSourceDoubleClick">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" />
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </DockPanel>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="60" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="60" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Files" FontWeight="SemiBold" Margin="6,4" />
+                        <Button DockPanel.Dock="Bottom" Content="Open..." Command="{x:Static ApplicationCommands.Open}"
+                                HorizontalAlignment="Left" Margin="6" />
+                        <ListBox x:Name="SourceList" BorderThickness="0" Background="Transparent" MouseDoubleClick="OnSourceDoubleClick">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="Transparent" />
+                    <DockPanel Grid.Row="2">
+                        <TextBlock DockPanel.Dock="Top" Text="Servers" FontWeight="SemiBold" Margin="6,4" />
+                        <Button DockPanel.Dock="Bottom" Content="New connection..." Click="OnNewConnection"
+                                HorizontalAlignment="Left" Margin="6" />
+                        <TreeView x:Name="ServerTree" BorderThickness="0" Background="Transparent"
+                                  MouseDoubleClick="OnTreeDoubleClick" TreeViewItem.Expanded="OnTreeExpanded" />
+                    </DockPanel>
+                </Grid>
             </Border>
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="Transparent" />
             <Grid Grid.Column="2">
@@ -67,6 +82,12 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="6,4">
                             <Button x:Name="RunButton" Content="Run (F5)" Command="{x:Static local:MainWindow.RunCommand}" />
+                            <Button x:Name="CancelButton" Content="Cancel" Click="OnCancel" Visibility="Collapsed" />
+                            <TextBlock Text="on" VerticalAlignment="Center" Margin="4,0,6,0" />
+                            <ComboBox x:Name="TargetBox" Width="160" Margin="0,0,10,0"
+                                      ToolTip="Where the SQL runs: on the opened files, or on a server" />
+                            <Button x:Name="KeepButton" Content="Keep as table..." Click="OnKeep" IsEnabled="False"
+                                    ToolTip="Keeps this result as a table that later queries can join with your files" />
                         </StackPanel>
                         <TextBox x:Name="SqlBox" AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas" FontSize="13"
                                  BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"

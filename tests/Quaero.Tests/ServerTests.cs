@@ -1,0 +1,79 @@
+using System;
+using System.IO;
+using System.Linq;
+using Xunit;
+
+namespace Quaero.Tests;
+
+public sealed class ServerTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("quaero-tests-").FullName;
+    private readonly string _target = "quaero-test-" + Guid.NewGuid().ToString("N");
+
+    public void Dispose()
+    {
+        new ConnectionStore(Path.Combine(_dir, "connections.json")).Remove(_target);
+        Directory.Delete(_dir, true);
+    }
+
+    [Theory]
+    [InlineData("select * from orders", true)]
+    [InlineData("  -- the big ones\n WITH x AS (select 1 a) select a from x;", true)]
+    [InlineData("select 'delete; drop table t' as note, [update] from t", true)]
+    [InlineData("delete from orders where id = 5", false)]
+    [InlineData("select 1; drop table orders", false)]
+    [InlineData("select * into copy from orders", false)]
+    [InlineData("with x as (select 1 a) delete from t", false)]
+    [InlineData("exec sp_who", false)]
+    [InlineData("", false)]
+    public void ReadOnlyGuardLetsOnlyASingleSelectThrough(string sql, bool allowed) =>
+        Assert.Equal(allowed, ReadOnlyGuard.IsReadOnly(sql));
+
+    [Fact]
+    public void ThePasswordNeverReachesTheFileNotEvenFromAnOdbcConnectionText()
+    {
+        var path = Path.Combine(_dir, "connections.json");
+        var store = new ConnectionStore(path);
+
+        store.Save(new ServerConnection(_target, ServerKind.OdbcText, Text: "Driver={X};Server=s;Uid=me;Pwd=hunter2;Database=d"), null);
+
+        Assert.DoesNotContain("hunter2", File.ReadAllText(path));
+        Assert.Equal("hunter2", store.Password(_target));
+        Assert.Equal("Driver={X};Server=s;Uid=me;Database=d", store.Load().Single().Text);
+        Assert.Equal("Driver={X};Server=s;Uid=me;Database=d;Pwd={hunter2}", store.Load().Single().ConnectionString(store.Password(_target)));
+    }
+
+    [Fact]
+    public void ASavedPasswordSurvivesAnEditThatLeavesItBlank()
+    {
+        var store = new ConnectionStore(Path.Combine(_dir, "connections.json"));
+        var connection = new ServerConnection(_target, ServerKind.SqlServer, "srv", "db", WindowsSignIn: false, User: "me");
+        store.Save(connection, "s3cret");
+
+        store.Save(connection with { Database = "other" }, "");
+
+        Assert.Equal("s3cret", store.Password(_target));
+        Assert.Equal("other", store.Load().Single().Database);
+    }
+
+    [Fact]
+    public void SqlServerUsesTheNewestMicrosoftOdbcDriverAndSetsReadOnlyIntentUnlessChangesAreAllowed()
+    {
+        var driver = ServerConnection.SqlServerDriver(new[] { "SQL Server", "ODBC Driver 17 for SQL Server", "ODBC Driver 18 for SQL Server", "Other ODBC Driver 19 for SQL Server" });
+        var connection = new ServerConnection("n", ServerKind.SqlServer, "srv", "db", TrustCertificate: true);
+
+        Assert.Equal("ODBC Driver 18 for SQL Server", driver);
+        Assert.Contains("Server={srv};Database={db};Trusted_Connection=yes;TrustServerCertificate=yes;ApplicationIntent=ReadOnly;", connection.ConnectionString(null));
+        Assert.DoesNotContain("ApplicationIntent", (connection with { AllowChanges = true }).ConnectionString(null));
+    }
+
+    [Fact]
+    public void AMissingOdbcDriverIsNamedNotLeftToTheDriversOwnError()
+    {
+        var connection = new ServerConnection("n", ServerKind.OdbcDriver, "srv", Driver: "NetezzaSQL No Such Driver");
+
+        var error = Assert.Throws<InvalidOperationException>(() => connection.Open(null));
+
+        Assert.Contains("NetezzaSQL No Such Driver", error.Message);
+    }
+}
