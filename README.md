@@ -111,7 +111,7 @@ Not tried: reading a server's columns against a real server.
   come last. Keep as table and Export follow the order shown. Sorting copies the result, so it is refused, with a hint
   to write the order in the SQL, when the PC has less than 1 GB of free memory.
 
-Not built: matching brackets. Not tried by hand: the colours and the completion list.
+Matching brackets (sixth slice): with the caret next to a bracket, it and its partner are shaded. Brackets inside strings and comments count like any other. Not tried by hand: the colours, the completion list and the shading.
 
 ## Build and test
 

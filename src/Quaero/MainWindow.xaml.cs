@@ -116,6 +116,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SqlBox.SyntaxHighlighting = SqlWords.Highlighting();
+        _ = new BracketHighlighter(SqlBox);
         SqlBox.TextArea.TextEntered += OnSqlTextEntered;
         SeparatorBox.ItemsSource = Separators.Select(s => s.Label).ToList();
         SeparatorBox.SelectedIndex = 0;

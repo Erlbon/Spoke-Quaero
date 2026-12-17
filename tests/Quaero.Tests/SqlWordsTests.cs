@@ -30,6 +30,18 @@ public sealed class SqlWordsTests
     }
 
     [Fact]
+    public void ABracketNextToTheCaretFindsItsPartnerAcrossNesting()
+    {
+        const string sql = "select f(a, (b)) from t";
+
+        Assert.Equal((8, 15), SqlWords.MatchingBracket(sql, 9));
+        Assert.Equal((15, 8), SqlWords.MatchingBracket(sql, 16));
+        Assert.Equal((12, 14), SqlWords.MatchingBracket(sql, 12));
+        Assert.Null(SqlWords.MatchingBracket("select (a", 8));
+        Assert.Null(SqlWords.MatchingBracket("select a", 4));
+    }
+
+    [Fact]
     public void TheColourSchemeLoads()
     {
         var scheme = SqlWords.Highlighting();
