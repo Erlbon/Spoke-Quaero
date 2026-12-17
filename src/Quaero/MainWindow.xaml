@@ -63,17 +63,19 @@
         <CommandBinding Command="{x:Static local:MainWindow.CloseTabCommand}" Executed="OnCloseCurrentTab" />
     </Window.CommandBindings>
     <DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="8,2,8,6" LastChildFill="False">
+        <DockPanel DockPanel.Dock="Bottom" Margin="8,2,8,6">
             <!-- 3375A: every longer process shows this moving bar and its elapsed time in the status line -->
             <ProgressBar x:Name="ActivityBar" DockPanel.Dock="Left" IsIndeterminate="True" Width="110" Height="6" Margin="0,0,8,0"
                          VerticalAlignment="Center" Foreground="{StaticResource Accent}" Background="{StaticResource Rule}"
                          BorderThickness="0" Visibility="Collapsed" />
-            <TextBlock x:Name="Status" DockPanel.Dock="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Text="Open a CSV file, or drop one here." />
             <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export..." Click="OnExport" IsEnabled="False" Margin="0" />
             <ComboBox x:Name="SeparatorBox" DockPanel.Dock="Right" Width="110" Margin="0,0,6,0"
                       ToolTip="The separator for a CSV export" />
             <TextBlock DockPanel.Dock="Right" Text="CSV separator" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <!-- 3692: last, so it takes what the right-hand controls leave; read-only but selectable, and the tooltip shows a long error whole -->
+            <TextBox x:Name="Status" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" VerticalAlignment="Center"
+                     ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                     Text="Open a CSV file, or drop one here." />
         </DockPanel>
         <Grid>
             <Grid.ColumnDefinitions>

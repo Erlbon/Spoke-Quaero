@@ -59,6 +59,25 @@ public sealed class XlsxTests : IDisposable
     }
 
     [Fact]
+    public void AMergedRangeWiderOrHigherThanTheDataDoesNotStopTheWorkbookFromOpening()
+    {
+        var path = Workbook("wide.xlsx", book =>
+        {
+            var s = book.Worksheets.Add("S");
+            s.Range(1, 1, 1, 8).Merge();
+            s.Cell(2, 1).Value = "a"; s.Cell(2, 2).Value = "b";
+            s.Cell(3, 1).Value = 1; s.Cell(3, 2).Value = 2;
+            s.Cell(4, 1).Value = "a note"; s.Range(4, 1, 6, 8).Merge();
+        });
+
+        _engine.OpenFile(path, 0);
+        var result = _engine.Run("select a, b from wide_S order by a");
+
+        Assert.Equal(new[] { "a", "b" }, result.Columns);
+        Assert.Equal(2, result.RowCount);
+    }
+
+    [Fact]
     public void AColumnKeepsItsTypeAndAMixedColumnBecomesText()
     {
         var path = Workbook("t.xlsx", book =>

@@ -20,6 +20,8 @@ public sealed class ServerTests : IDisposable
     [InlineData("select * from orders", true)]
     [InlineData("  -- the big ones\n WITH x AS (select 1 a) select a from x;", true)]
     [InlineData("select 'delete; drop table t' as note, [update] from t", true)]
+    [InlineData("select `a`, `it``s` from t", true)]
+    [InlineData("select `it's` from t; drop table t", false)]
     [InlineData("delete from orders where id = 5", false)]
     [InlineData("select 1; drop table orders", false)]
     [InlineData("select * into copy from orders", false)]
@@ -41,6 +43,34 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("hunter2", store.Password(_target));
         Assert.Equal("Driver={X};Server=s;Uid=me;Database=d", store.Load().Single().Text);
         Assert.Equal("Driver={X};Server=s;Uid=me;Database=d;Pwd={hunter2}", store.Load().Single().ConnectionString(store.Password(_target)));
+    }
+
+    [Fact]
+    public void ADamagedConnectionsFileIsKeptAsideAndQuaeroStartsEmptyInsteadOfCrashing()
+    {
+        var path = Path.Combine(_dir, "connections.json");
+        File.WriteAllText(path, "[ { \"Name\": \"prod\", \"Kind\": \"SqlSe");
+        var store = new ConnectionStore(path);
+
+        Assert.Empty(store.Load());
+        Assert.Contains(".bad", store.TakeNotice());
+        Assert.Null(store.TakeNotice());
+        Assert.Equal("[ { \"Name\": \"prod\", \"Kind\": \"SqlSe", File.ReadAllText(path + ".bad"));
+
+        store.Save(new ServerConnection(_target, ServerKind.SqlServer, "srv"), null);
+        Assert.Equal(_target, store.Load().Single().Name);
+        Assert.True(File.Exists(path + ".bad"));
+    }
+
+    [Fact]
+    public void NamesAreQuotedTheWayTheServerReadsThem()
+    {
+        Assert.Equal("\"order\"", ServerConnection.QuoteName(null, "order"));
+        Assert.Equal("\"a\"\"b\"", ServerConnection.QuoteName(new ServerConnection("s", ServerKind.Snowflake), "a\"b"));
+        Assert.Equal("[a]]b]", ServerConnection.QuoteName(new ServerConnection("q", ServerKind.SqlServer), "a]b"));
+        Assert.Equal("`a``b`", ServerConnection.QuoteName(new ServerConnection("d", ServerKind.Databricks), "a`b"));
+        Assert.Equal("`order`", ServerConnection.QuoteName(new ServerConnection("m", ServerKind.OdbcDriver, Driver: "MySQL ODBC 8.0 Unicode Driver"), "order"));
+        Assert.Equal("`order`", ServerConnection.QuoteName(new ServerConnection("t", ServerKind.OdbcText, Text: "Driver={MariaDB ODBC 3.1 Driver};Server=x"), "order"));
     }
 
     [Fact]

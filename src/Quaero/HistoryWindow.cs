@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Quaero;
@@ -32,6 +31,10 @@ public sealed class HistoryWindow : Window
         grid.Columns.Add(new GridViewColumn { Header = "SQL", Width = 420, DisplayMemberBinding = new System.Windows.Data.Binding("FirstLine") });
         list.View = grid;
         list.ItemsSource = entries.Select(e => new Row(e)).ToList();
+        // the Result column is narrow: hovering a row shows a long error whole
+        var rowStyle = new Style(typeof(ListViewItem));
+        rowStyle.Setters.Add(new Setter(ToolTipProperty, new System.Windows.Data.Binding("Result")));
+        list.ItemContainerStyle = rowStyle;
 
         var use = new Button { Content = "Use", IsDefault = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
         var clearButton = new Button { Content = "Clear history", Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
@@ -48,6 +51,7 @@ public sealed class HistoryWindow : Window
         list.MouseDoubleClick += (_, _) => Choose();
         clearButton.Click += (_, _) =>
         {
+            if (MessageBox.Show(this, "Clear the whole history?", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             clear();
             list.ItemsSource = null;
         };

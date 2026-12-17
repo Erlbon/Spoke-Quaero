@@ -61,6 +61,8 @@ public sealed class QueryEngine : IDisposable
         _results.Remove(slot);
     }
 
+    private IEnumerable<string> TakenNames() => _sources.Select(s => s.Name).Concat(_kept);
+
     /// <summary>Opens a CSV under a short table name; a file opened before keeps its name.</summary>
     public CsvSource Open(string path)
     {
@@ -68,7 +70,7 @@ public sealed class QueryEngine : IDisposable
         var known = _sources.FirstOrDefault(s => string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         if (known != null) return known;
 
-        var name = UniqueName(TableName(System.IO.Path.GetFileNameWithoutExtension(path)), _sources.Select(s => s.Name));
+        var name = UniqueName(TableName(System.IO.Path.GetFileNameWithoutExtension(path)), TakenNames());
         var args = Literal(path) + (IsUtf8(path) ? "" : ", encoding = 'latin-1'");
         string? delimiter;
         try
@@ -124,7 +126,7 @@ public sealed class QueryEngine : IDisposable
         var opened = new List<CsvSource>();
         foreach (var sheet in sheets)
         {
-            var name = UniqueName(TableName($"{stem}_{sheet.Name}"), _sources.Select(s => s.Name).Concat(_kept));
+            var name = UniqueName(TableName($"{stem}_{sheet.Name}"), TakenNames());
             Execute($"CREATE TABLE {Quote(name)} ({string.Join(", ", sheet.Columns.Select((c, i) => $"{Quote(c)} {DuckType(sheet.Types[i])}"))})");
             using (var appender = _db.CreateAppender(name))
             {
@@ -328,7 +330,7 @@ public sealed class QueryEngine : IDisposable
     public string KeepResult(string requestedName)
     {
         if (Result is null) throw new InvalidOperationException("There is no result to keep.");
-        var name = UniqueName(TableName(requestedName), _sources.Select(s => s.Name).Concat(_kept));
+        var name = UniqueName(TableName(requestedName), TakenNames());
         Execute($"CREATE TABLE {Quote(name)} AS SELECT * FROM {ResultTable} ORDER BY rowid");
         _kept.Add(name);
         return name;
