@@ -59,10 +59,16 @@ public static class XlsxReader
         foreach (var merged in sheet.MergedRanges)
         {
             var first = merged.FirstCell().Address;
-            var value = raw[first.RowNumber - top][first.ColumnNumber - left];
+            var firstRow = first.RowNumber - top;
+            var firstColumn = first.ColumnNumber - left;
+            // a cell with content is always inside the used area, so a merged range that starts outside it has no value to spread
+            if (firstRow < 0 || firstRow >= raw.Length || firstColumn < 0 || firstColumn >= raw[0].Length) continue;
+            var value = raw[firstRow][firstColumn];
             if (value == null) continue;
-            for (var r = Math.Max(first.RowNumber - top, header + 1); r <= merged.LastRow().RowNumber() - top; r++)
-                for (var c = first.ColumnNumber - left; c <= merged.LastColumn().ColumnNumber() - left; c++)
+            var lastRow = Math.Min(merged.LastRow().RowNumber() - top, raw.Length - 1);
+            var lastColumn = Math.Min(merged.LastColumn().ColumnNumber() - left, raw[0].Length - 1);
+            for (var r = Math.Max(firstRow, header + 1); r <= lastRow; r++)
+                for (var c = firstColumn; c <= lastColumn; c++)
                     raw[r][c] ??= value;
         }
 
