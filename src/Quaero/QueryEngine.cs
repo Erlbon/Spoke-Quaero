@@ -108,8 +108,8 @@ public sealed class QueryEngine : IDisposable
     }
 
     /// <summary>
-    /// Runs the SQL on a server and copies its rows into the result table (3330A), so the grid and export work as for a CSV.
-    /// <paramref name="progress"/> gets the row count every few thousand rows (3335C).
+    /// Runs the SQL on a server and copies its rows into the result table (3350A), so the grid and export work as for a CSV.
+    /// <paramref name="progress"/> gets the row count every few thousand rows (3355C).
     /// </summary>
     public QueryResult RunServer(ServerConnection server, string? password, string sql, CancellationToken cancel, Action<long>? progress = null)
     {
@@ -125,7 +125,7 @@ public sealed class QueryEngine : IDisposable
         return Load(reader, cancel, progress);
     }
 
-    /// <summary>Copies a reader's rows into the result table; stops, and keeps nothing, on cancel or when the PC has less than <paramref name="minFreeBytes"/> of free memory left (3335C).</summary>
+    /// <summary>Copies a reader's rows into the result table; stops, and keeps nothing, on cancel or when the PC has less than <paramref name="minFreeBytes"/> of free memory left (3355C).</summary>
     public QueryResult Load(DbDataReader reader, CancellationToken cancel, Action<long>? progress = null, long minFreeBytes = 1L << 30)
     {
         var started = DateTime.UtcNow;
@@ -233,7 +233,7 @@ public sealed class QueryEngine : IDisposable
         return GlobalMemoryStatusEx(ref status) ? status.AvailPhys : ulong.MaxValue;
     }
 
-    /// <summary>3331B: keeps the last result as a table of its own, so later queries can join it with the CSVs.</summary>
+    /// <summary>3351B: keeps the last result as a table of its own, so later queries can join it with the CSVs.</summary>
     public string KeepResult(string requestedName)
     {
         if (Result is null) throw new InvalidOperationException("There is no result to keep.");

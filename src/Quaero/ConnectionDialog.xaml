@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Connection" Width="460" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="#E4E6EA" Foreground="#1D2330">
-    <!-- 3332A: one form; the Kind box decides which fields show. Colours from Roda's Metal Light theme. -->
+    <!-- 3352A: one form; the Kind box decides which fields show. Colours from Roda's Metal Light theme. -->
     <Window.Resources>
         <Style TargetType="StackPanel" x:Key="FieldRow">
             <Setter Property="Orientation" Value="Horizontal" />
