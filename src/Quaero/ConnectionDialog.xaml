@@ -2,9 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Connection" Width="460" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" Background="#E4E6EA" Foreground="#1D2330">
-    <!-- 3352A: one form; the Kind box decides which fields show. Colours from Roda's Metal Light theme. -->
+        WindowStartupLocation="CenterOwner" Background="#E4E6EA" Foreground="#1D2330"
+        xmlns:local="clr-namespace:Quaero" FontFamily="{DynamicResource TextFont}" FontSize="13">
+    <!-- 3352A: one form; the Kind box decides which fields show. Colours and shapes from Roda's Metal Light theme and design rules (Theme.xaml). -->
     <Window.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Theme.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <Style TargetType="StackPanel" x:Key="FieldRow">
             <Setter Property="Orientation" Value="Horizontal" />
             <Setter Property="Margin" Value="0,3" />
@@ -20,32 +25,50 @@
         <Style TargetType="ComboBox">
             <Setter Property="Width" Value="290" />
         </Style>
-        <Style TargetType="Button">
+        <Style TargetType="Button" BasedOn="{StaticResource CutButton}">
             <Setter Property="Padding" Value="14,2" />
             <Setter Property="Margin" Value="0,0,6,0" />
         </Style>
+        </ResourceDictionary>
     </Window.Resources>
-    <Border Background="#F4F5F7" BorderBrush="#C3C7CD" BorderThickness="1" Margin="8" Padding="12">
+    <local:CutBorder Background="#F4F5F7" BorderBrush="#C3C7CD" BorderThickness="1" CornerRadius="6" Margin="8" Padding="12">
         <StackPanel>
+            <StackPanel Style="{StaticResource DoubleRule}" Margin="0,0,0,8"><Border /><Border Margin="0,1,0,0" /></StackPanel>
             <StackPanel Style="{StaticResource FieldRow}">
                 <TextBlock Style="{StaticResource Label}" Text="Name" />
                 <TextBox x:Name="NameBox" />
             </StackPanel>
             <StackPanel Style="{StaticResource FieldRow}">
                 <TextBlock Style="{StaticResource Label}" Text="Kind" />
-                <ComboBox x:Name="KindBox" SelectionChanged="OnChanged" />
+                <ComboBox x:Name="KindBox" SelectionChanged="OnKindChanged" />
             </StackPanel>
             <StackPanel x:Name="DriverRow" Style="{StaticResource FieldRow}">
                 <TextBlock Style="{StaticResource Label}" Text="ODBC driver" />
                 <ComboBox x:Name="DriverBox" IsEditable="True" />
             </StackPanel>
             <StackPanel x:Name="ServerRow" Style="{StaticResource FieldRow}">
-                <TextBlock Style="{StaticResource Label}" Text="Server" />
+                <TextBlock x:Name="ServerLabel" Style="{StaticResource Label}" Text="Server" />
                 <TextBox x:Name="ServerBox" />
             </StackPanel>
+            <StackPanel x:Name="HttpPathRow" Style="{StaticResource FieldRow}">
+                <TextBlock Style="{StaticResource Label}" Text="HTTP path" />
+                <TextBox x:Name="HttpPathBox" />
+            </StackPanel>
             <StackPanel x:Name="DatabaseRow" Style="{StaticResource FieldRow}">
-                <TextBlock Style="{StaticResource Label}" Text="Database" />
+                <TextBlock x:Name="DatabaseLabel" Style="{StaticResource Label}" Text="Database" />
                 <TextBox x:Name="DatabaseBox" />
+            </StackPanel>
+            <StackPanel x:Name="SchemaRow" Style="{StaticResource FieldRow}">
+                <TextBlock Style="{StaticResource Label}" Text="Schema" />
+                <TextBox x:Name="SchemaBox" />
+            </StackPanel>
+            <StackPanel x:Name="WarehouseRow" Style="{StaticResource FieldRow}">
+                <TextBlock Style="{StaticResource Label}" Text="Warehouse" />
+                <TextBox x:Name="WarehouseBox" />
+            </StackPanel>
+            <StackPanel x:Name="RoleRow" Style="{StaticResource FieldRow}">
+                <TextBlock Style="{StaticResource Label}" Text="Role" />
+                <TextBox x:Name="RoleBox" />
             </StackPanel>
             <StackPanel x:Name="TextRow" Style="{StaticResource FieldRow}">
                 <TextBlock Style="{StaticResource Label}" Text="Connection text" VerticalAlignment="Top" />
@@ -60,9 +83,11 @@
                 <TextBox x:Name="UserBox" />
             </StackPanel>
             <StackPanel x:Name="PasswordRow" Style="{StaticResource FieldRow}">
-                <TextBlock Style="{StaticResource Label}" Text="Password" />
+                <TextBlock x:Name="PasswordLabel" Style="{StaticResource Label}" Text="Password" />
                 <PasswordBox x:Name="PasswordBox" Width="290" Padding="2" />
             </StackPanel>
+            <TextBlock x:Name="Note" Margin="120,3,0,3" TextWrapping="Wrap" Foreground="#4B5260" Width="290" HorizontalAlignment="Left" />
+            <Button x:Name="DriverPageButton" Content="Get the driver..." Margin="120,3,0,3" HorizontalAlignment="Left" Click="OnDriverPage" />
             <CheckBox x:Name="TrustBox" Margin="120,3,0,3" Content="Trust the server's certificate" />
             <CheckBox x:Name="ChangesBox" Margin="120,3,0,3" Content="Allow changes" />
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
@@ -72,5 +97,5 @@
             </StackPanel>
             <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
-    </Border>
+    </local:CutBorder>
 </Window>

@@ -13,8 +13,11 @@ using DuckDB.NET.Data;
 
 namespace Quaero;
 
-/// <summary>An opened CSV: the short name the SQL uses for it (3323A), its file, its separator and its decimal sign.</summary>
-public sealed record CsvSource(string Name, string Path, char Separator, char DecimalSign);
+/// <summary>
+/// An opened CSV or one sheet of an .xlsx: the short name the SQL uses for it (3323A), its file, and for a CSV its separator
+/// and its decimal sign (a sheet has neither).
+/// </summary>
+public sealed record CsvSource(string Name, string Path, char? Separator, char? DecimalSign);
 
 /// <summary>What the last query gave: its columns and row count, or no columns for a statement that returns no rows.</summary>
 public sealed record QueryResult(IReadOnlyList<string> Columns, long RowCount, TimeSpan Elapsed);
@@ -75,6 +78,73 @@ public sealed class QueryEngine : IDisposable
         _sources.Add(source);
         return source;
     }
+
+    /// <summary>Opens a CSV, or an .xlsx as one table per sheet (3366A); an old .xls is refused with what to do instead.</summary>
+    public IReadOnlyList<CsvSource> OpenFile(string path, long minFreeBytes = 1L << 30)
+    {
+        var extension = System.IO.Path.GetExtension(path);
+        if (extension.Equals(".xls", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Old .xls files cannot be read. Open the file in Excel, save it as .xlsx, and open that.");
+        return extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) || extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase)
+            ? OpenWorkbook(path, minFreeBytes)
+            : new[] { Open(path) };
+    }
+
+    private IReadOnlyList<CsvSource> OpenWorkbook(string path, long minFreeBytes)
+    {
+        path = System.IO.Path.GetFullPath(path);
+        var known = _sources.Where(s => string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (known.Count > 0) return known;
+
+        // ClosedXML holds the whole workbook in memory, and a sheet takes many times the size of its file
+        if (FreeMemoryBytes() < (ulong)minFreeBytes + 10UL * (ulong)new FileInfo(path).Length)
+            throw new InvalidOperationException(
+                "Opening this workbook needs more free memory than the PC has left. Close other programs, or save the sheet you need as CSV.");
+        var sheets = XlsxReader.Read(path);
+        if (sheets.Count == 0)
+            throw new InvalidOperationException($"{System.IO.Path.GetFileName(path)} has no visible sheet with data.");
+
+        var stem = TableName(System.IO.Path.GetFileNameWithoutExtension(path));
+        var opened = new List<CsvSource>();
+        foreach (var sheet in sheets)
+        {
+            var name = UniqueName(TableName($"{stem}_{sheet.Name}"), _sources.Select(s => s.Name).Concat(_kept));
+            Execute($"CREATE TABLE {Quote(name)} ({string.Join(", ", sheet.Columns.Select((c, i) => $"{Quote(c)} {DuckType(sheet.Types[i])}"))})");
+            using (var appender = _db.CreateAppender(name))
+            {
+                foreach (var cells in sheet.Rows)
+                {
+                    var row = appender.CreateRow();
+                    foreach (var cell in cells)
+                    {
+                        switch (cell)
+                        {
+                            case null: row.AppendNullValue(); break;
+                            case long l: row.AppendValue(l); break;
+                            case double d: row.AppendValue(d); break;
+                            case DateTime t: row.AppendValue(t); break;
+                            case bool b: row.AppendValue(b); break;
+                            default: row.AppendValue((string)cell); break;
+                        }
+                    }
+                    row.EndRow();
+                }
+            }
+            var source = new CsvSource(name, path, null, null);
+            _sources.Add(source);
+            opened.Add(source);
+        }
+        return opened;
+    }
+
+    private static string DuckType(SheetType type) => type switch
+    {
+        SheetType.Whole => "BIGINT",
+        SheetType.Number => "DOUBLE",
+        SheetType.Date => "TIMESTAMP",
+        SheetType.Bool => "BOOLEAN",
+        _ => "VARCHAR",
+    };
 
     /// <summary>
     /// Runs the SQL. A query's rows go into the result table; a statement that is not a query (CREATE VIEW, SET, several
@@ -277,10 +347,10 @@ public sealed class QueryEngine : IDisposable
     }
 
     public char SeparatorFor(string sql) =>
-        SourcesElseWindows(SourcesUsedBy(sql).Select(s => s.Separator), CultureInfo.CurrentCulture.TextInfo.ListSeparator, ',');
+        SourcesElseWindows(SourcesUsedBy(sql).Select(s => s.Separator).OfType<char>(), CultureInfo.CurrentCulture.TextInfo.ListSeparator, ',');
 
     public char DecimalSignFor(string sql) =>
-        SourcesElseWindows(SourcesUsedBy(sql).Select(s => s.DecimalSign), CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, '.');
+        SourcesElseWindows(SourcesUsedBy(sql).Select(s => s.DecimalSign).OfType<char>(), CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, '.');
 
     /// <summary>Writes the result; a decimal comma is never written into a comma-separated file, where it would split the number.</summary>
     public void ExportCsv(string path, char separator, char decimalSign)

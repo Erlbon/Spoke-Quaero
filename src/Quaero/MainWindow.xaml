@@ -3,20 +3,26 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Quaero"
         Title="Quaero: SQL on CSV files" Width="1100" Height="720" MinWidth="600" MinHeight="400"
-        Background="#E4E6EA" Foreground="#1D2330" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+        Background="#E4E6EA" Foreground="#1D2330" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
+        FontFamily="{DynamicResource TextFont}" FontSize="13">
     <!-- 3324A: opened files on the left, SQL in the middle, the grid below, a status line with count, time and Export.
-         Colours from Roda's Metal Light theme. -->
+         Colours and shapes from Roda's Metal Light theme and design rules (Theme.xaml). -->
     <Window.Resources>
-        <Style TargetType="Border" x:Key="Pane">
-            <Setter Property="Background" Value="#F4F5F7" />
-            <Setter Property="BorderBrush" Value="#C3C7CD" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Margin" Value="4" />
-        </Style>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="10,2" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="local:CutBorder" x:Key="Pane">
+                <Setter Property="Background" Value="#F4F5F7" />
+                <Setter Property="BorderBrush" Value="#C3C7CD" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Margin" Value="4" />
+            </Style>
+            <Style TargetType="Button" BasedOn="{StaticResource CutButton}">
+                <Setter Property="Margin" Value="0,0,6,0" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{x:Static local:MainWindow.RunCommand}" />
@@ -42,7 +48,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Pane}">
+            <local:CutBorder Style="{StaticResource Pane}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" MinHeight="60" />
@@ -50,7 +56,10 @@
                         <RowDefinition Height="*" MinHeight="60" />
                     </Grid.RowDefinitions>
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Files" FontWeight="SemiBold" Margin="6,4" />
+                        <StackPanel DockPanel.Dock="Top" Margin="6,6,6,2">
+                            <TextBlock Text="Files" FontFamily="{DynamicResource HeadingFont}" Margin="0,0,0,3" />
+                            <StackPanel Style="{StaticResource DoubleRule}"><Border /><Border Margin="0,1,0,0" /></StackPanel>
+                        </StackPanel>
                         <Button DockPanel.Dock="Bottom" Content="Open..." Command="{x:Static ApplicationCommands.Open}"
                                 HorizontalAlignment="Left" Margin="6" />
                         <ListBox x:Name="SourceList" BorderThickness="0" Background="Transparent" MouseDoubleClick="OnSourceDoubleClick">
@@ -63,14 +72,17 @@
                     </DockPanel>
                     <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="Transparent" />
                     <DockPanel Grid.Row="2">
-                        <TextBlock DockPanel.Dock="Top" Text="Servers" FontWeight="SemiBold" Margin="6,4" />
+                        <StackPanel DockPanel.Dock="Top" Margin="6,6,6,2">
+                            <TextBlock Text="Servers" FontFamily="{DynamicResource HeadingFont}" Margin="0,0,0,3" />
+                            <StackPanel Style="{StaticResource DoubleRule}"><Border /><Border Margin="0,1,0,0" /></StackPanel>
+                        </StackPanel>
                         <Button DockPanel.Dock="Bottom" Content="New connection..." Click="OnNewConnection"
                                 HorizontalAlignment="Left" Margin="6" />
                         <TreeView x:Name="ServerTree" BorderThickness="0" Background="Transparent"
                                   MouseDoubleClick="OnTreeDoubleClick" TreeViewItem.Expanded="OnTreeExpanded" />
                     </DockPanel>
                 </Grid>
-            </Border>
+            </local:CutBorder>
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="Transparent" />
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
@@ -78,7 +90,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Style="{StaticResource Pane}">
+                <local:CutBorder Style="{StaticResource Pane}">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="6,4">
                             <Button x:Name="RunButton" Content="Run (F5)" Command="{x:Static local:MainWindow.RunCommand}" />
@@ -93,16 +105,16 @@
                                  BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                  Padding="4" />
                     </DockPanel>
-                </Border>
+                </local:CutBorder>
                 <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="Transparent" />
-                <Border Grid.Row="2" Style="{StaticResource Pane}">
+                <local:CutBorder Grid.Row="2" Style="{StaticResource Pane}">
                     <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False"
                               CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="All"
                               HorizontalGridLinesBrush="#D3D6DB" VerticalGridLinesBrush="#D3D6DB" BorderThickness="0"
                               EnableRowVirtualization="True" EnableColumnVirtualization="True"
                               VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Item"
                               SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader" />
-                </Border>
+                </local:CutBorder>
             </Grid>
         </Grid>
     </DockPanel>

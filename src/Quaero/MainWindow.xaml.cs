@@ -45,7 +45,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "CSV files (*.csv;*.tsv;*.txt)|*.csv;*.tsv;*.txt|All files (*.*)|*.*",
+            Filter = "CSV and Excel files (*.csv;*.tsv;*.txt;*.xlsx)|*.csv;*.tsv;*.txt;*.xlsx|All files (*.*)|*.*",
             Multiselect = true,
         };
         if (dialog.ShowDialog(this) == true) OpenFiles(dialog.FileNames);
@@ -71,8 +71,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                var source = _engine.Open(file);
-                first ??= source;
+                first ??= _engine.OpenFile(file)[0];
             }
             catch (Exception ex)
             {
@@ -240,13 +239,15 @@ public partial class MainWindow : Window
     private string? AskName(string suggestion)
     {
         var box = new TextBox { Text = suggestion, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(2) };
-        var ok = new Button { Content = "Keep", IsDefault = true, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0, 0, 6, 0) };
-        var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(14, 2, 14, 2) };
+        var buttonStyle = (Style)Resources[typeof(Button)];
+        var ok = new Button { Content = "Keep", IsDefault = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { ok, cancel } };
         var window = new Window
         {
             Title = "Keep as table", Width = 300, SizeToContent = SizeToContent.Height, Owner = this, ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = new SolidColorBrush(Color.FromRgb(0xE4, 0xE6, 0xEA)),
+            FontFamily = FontFamily, FontSize = FontSize,
             Content = new StackPanel
             {
                 Margin = new Thickness(12),
