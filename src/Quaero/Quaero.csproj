@@ -13,6 +13,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Fonts\*.ttf" />
+    <None Include="Fonts\Jost-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="DuckDB.NET.Data.Full" Version="2.0.1" />
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="System.Data.Odbc" Version="11.0.1" />

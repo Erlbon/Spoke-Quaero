@@ -40,3 +40,11 @@ The licence text is the same as Spoke-Quaero's own, in `LICENSE`.
 |---|---|---|
 | Apache.Arrow and Apache.Arrow.Scalars (used by DuckDB.NET) | 23.0.0 | Copyright 2016-2025 The Apache Software Foundation |
 | SixLabors.Fonts (used by ClosedXML) | 1.0.0 | Six Labors and contributors |
+
+## Under the SIL Open Font License 1.1
+
+| Font | Copyright |
+|---|---|
+| Jost (`Fonts/Jost-Regular.ttf` and `Jost-SemiBold.ttf`, built into `Quaero.exe`) | Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type) |
+
+The licence text is in `Jost-OFL.txt`, which ships beside `Quaero.exe`. The font is taken from Roda, which ships the same files.

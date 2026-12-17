@@ -21,50 +21,112 @@ public partial class ConnectionDialog : Window
     {
         InitializeComponent();
         _savedPassword = savedPassword;
-        KindBox.ItemsSource = new[] { "SQL Server", "ODBC driver", "ODBC connection text" };
-        SignInBox.ItemsSource = new[] { "Windows account", "User name and password" };
+        KindBox.ItemsSource = new[] { "SQL Server", "ODBC driver", "ODBC connection text", "Snowflake", "Databricks" };
         DriverBox.ItemsSource = ServerConnection.InstalledDrivers();
         if (existing == null)
         {
             Title = "New connection";
             KindBox.SelectedIndex = 0;
-            SignInBox.SelectedIndex = 0;
+            return;
         }
-        else
-        {
-            Title = "Edit connection";
-            NameBox.Text = existing.Name;
-            NameBox.IsReadOnly = true;
-            KindBox.SelectedIndex = (int)existing.Kind;
-            ServerBox.Text = existing.Server;
-            DatabaseBox.Text = existing.Database;
-            DriverBox.Text = existing.Driver;
-            TextBox.Text = existing.Text;
-            SignInBox.SelectedIndex = existing.WindowsSignIn ? 0 : 1;
-            UserBox.Text = existing.User;
-            TrustBox.IsChecked = existing.TrustCertificate;
-            ChangesBox.IsChecked = existing.AllowChanges;
-        }
+        Title = "Edit connection";
+        KindBox.SelectedIndex = (int)existing.Kind;
+        NameBox.Text = existing.Name;
+        NameBox.IsReadOnly = true;
+        ServerBox.Text = existing.Server;
+        HttpPathBox.Text = existing.HttpPath;
+        DatabaseBox.Text = existing.Database;
+        SchemaBox.Text = existing.Schema;
+        WarehouseBox.Text = existing.Warehouse;
+        RoleBox.Text = existing.Role;
+        DriverBox.Text = existing.Driver;
+        TextBox.Text = existing.Text;
+        SignInBox.SelectedIndex = SignInIndex(existing);
+        UserBox.Text = existing.User;
+        TrustBox.IsChecked = existing.TrustCertificate;
+        ChangesBox.IsChecked = existing.AllowChanges;
     }
 
-    private void OnChanged(object sender, SelectionChangedEventArgs e)
+    private static bool IsMaker(ServerKind kind) => kind is ServerKind.Snowflake or ServerKind.Databricks;
+
+    private static string[] SignInChoices(ServerKind kind) => kind switch
     {
-        if (!IsLoaded && KindBox.SelectedIndex < 0) return;
-        var kind = (ServerKind)Math.Max(0, KindBox.SelectedIndex);
-        var text = kind == ServerKind.OdbcText;
-        var login = SignInBox.SelectedIndex == 1;
-        DriverRow.Visibility = kind == ServerKind.OdbcDriver ? Visibility.Visible : Visibility.Collapsed;
-        ServerRow.Visibility = DatabaseRow.Visibility = text ? Visibility.Collapsed : Visibility.Visible;
-        TextRow.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
-        SignInRow.Visibility = text ? Visibility.Collapsed : Visibility.Visible;
-        UserRow.Visibility = PasswordRow.Visibility = !text && login ? Visibility.Visible : Visibility.Collapsed;
-        TrustBox.Visibility = kind == ServerKind.SqlServer ? Visibility.Visible : Visibility.Collapsed;
+        ServerKind.Snowflake => new[] { "User name and password", "Your browser" },
+        ServerKind.Databricks => new[] { "Access token", "Your browser" },
+        ServerKind.SqlServer => new[] { "Windows account", "User name and password", "Microsoft Entra ID (browser)" },
+        _ => new[] { "Windows account", "User name and password" },
+    };
+
+    private static int SignInIndex(ServerConnection c) =>
+        IsMaker(c.Kind) ? (c.BrowserSignIn ? 1 : 0) : c.BrowserSignIn ? 2 : c.WindowsSignIn ? 0 : 1;
+
+    /// <summary>The box's choice read as what it means: a sign-in in the browser, or a typed secret (password or token).</summary>
+    private (bool Browser, bool Secret) SignInMeaning()
+    {
+        var kind = (ServerKind)KindBox.SelectedIndex;
+        var index = SignInBox.SelectedIndex;
+        return IsMaker(kind) ? (index == 1, index == 0) : (index == 2, index == 1);
     }
 
-    private ServerConnection Build() => new(
-        NameBox.Text.Trim(), (ServerKind)KindBox.SelectedIndex, ServerBox.Text.Trim(), DatabaseBox.Text.Trim(),
-        DriverBox.Text.Trim(), TextBox.Text.Trim(), SignInBox.SelectedIndex == 0, UserBox.Text.Trim(),
-        TrustBox.IsChecked == true, ChangesBox.IsChecked == true);
+    private void OnKindChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (KindBox.SelectedIndex < 0) return;
+        SignInBox.ItemsSource = SignInChoices((ServerKind)KindBox.SelectedIndex);
+        SignInBox.SelectedIndex = 0;
+        UpdateFields();
+    }
+
+    private void OnChanged(object sender, SelectionChangedEventArgs e) => UpdateFields();
+
+    private void UpdateFields()
+    {
+        if (KindBox.SelectedIndex < 0 || SignInBox.SelectedIndex < 0) return;
+        var kind = (ServerKind)KindBox.SelectedIndex;
+        var (browser, secret) = SignInMeaning();
+        var text = kind == ServerKind.OdbcText;
+        var snowflake = kind == ServerKind.Snowflake;
+        var databricks = kind == ServerKind.Databricks;
+        DriverRow.Visibility = Show(kind == ServerKind.OdbcDriver);
+        ServerRow.Visibility = DatabaseRow.Visibility = Show(!text);
+        ServerLabel.Text = snowflake ? "Account" : databricks ? "Host" : "Server";
+        DatabaseLabel.Text = databricks ? "Catalog" : "Database";
+        HttpPathRow.Visibility = Show(databricks);
+        SchemaRow.Visibility = Show(IsMaker(kind));
+        WarehouseRow.Visibility = RoleRow.Visibility = Show(snowflake);
+        TextRow.Visibility = Show(text);
+        SignInRow.Visibility = Show(!text);
+        // a browser sign-in needs no password; a Snowflake login name is needed either way, a Databricks one never
+        UserRow.Visibility = Show(snowflake || (!text && !databricks && (secret || browser)));
+        PasswordRow.Visibility = Show(!text && secret);
+        PasswordLabel.Text = databricks ? "Access token" : "Password";
+        TrustBox.Visibility = Show(kind == ServerKind.SqlServer);
+        Note.Text = !browser ? ""
+            : "A browser window opens when you connect. "
+              + (snowflake ? "Snowflake's driver may remember the sign-in on its own; Quaero found no setting to stop that."
+                : databricks ? "Quaero asks the driver not to remember the sign-in."
+                : "Use your Microsoft Entra ID account name as the user name.");
+        Note.Visibility = Show(Note.Text.Length > 0);
+        DriverPageButton.Visibility = Show(IsMaker(kind) && !ServerConnection.MakerDriverInstalled(kind));
+    }
+
+    private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnDriverPage(object sender, RoutedEventArgs e)
+    {
+        if (ServerConnection.DriverPage((ServerKind)KindBox.SelectedIndex) is { } page)
+            Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
+    }
+
+    private ServerConnection Build()
+    {
+        var kind = (ServerKind)KindBox.SelectedIndex;
+        var (browser, secret) = SignInMeaning();
+        return new(
+            NameBox.Text.Trim(), kind, ServerBox.Text.Trim(), DatabaseBox.Text.Trim(),
+            DriverBox.Text.Trim(), TextBox.Text.Trim(), !IsMaker(kind) && !browser && !secret, UserBox.Text.Trim(),
+            TrustBox.IsChecked == true, ChangesBox.IsChecked == true,
+            SchemaBox.Text.Trim(), WarehouseBox.Text.Trim(), RoleBox.Text.Trim(), HttpPathBox.Text.Trim(), browser);
+    }
 
     private string? EffectivePassword => Password.Length > 0 ? Password : _savedPassword;
 
@@ -95,7 +157,10 @@ public partial class ConnectionDialog : Window
         var connection = Build();
         var missing = connection.Name.Length == 0 ? "a name"
             : connection.Kind == ServerKind.OdbcText && connection.Text.Length == 0 ? "the connection text"
-            : connection.Kind != ServerKind.OdbcText && connection.Server.Length == 0 ? "the server"
+            : connection.Kind != ServerKind.OdbcText && connection.Server.Length == 0
+                ? connection.Kind switch { ServerKind.Snowflake => "the account", ServerKind.Databricks => "the host", _ => "the server" }
+            : connection.Kind == ServerKind.Databricks && connection.HttpPath.Length == 0 ? "the HTTP path"
+            : (connection.Kind == ServerKind.Snowflake || connection.BrowserSignIn && connection.Kind == ServerKind.SqlServer) && connection.User.Length == 0 ? "the user name"
             : connection.Kind == ServerKind.OdbcDriver && connection.Driver.Length == 0 ? "the ODBC driver"
             : null;
         if (missing != null)

@@ -9,21 +9,38 @@ using Microsoft.Win32;
 
 namespace Quaero;
 
-public enum ServerKind { SqlServer, OdbcDriver, OdbcText }
+public enum ServerKind { SqlServer, OdbcDriver, OdbcText, Snowflake, Databricks }
 
 /// <summary>
 /// A saved way into one database (3352A). The password is not part of it: it lives in Windows' Credential Manager
-/// (3z, 3353A), and the connection text of an ODBC connection is saved without its PWD part.
+/// (3z, 3353A), and the connection text of an ODBC connection is saved without its PWD part. For Snowflake, Server is
+/// the account and Database/Schema/Warehouse/Role are optional; for Databricks, Server is the host, Database the catalog,
+/// and the password is the access token (3362A). BrowserSignIn is 3363A's "your browser" for those two, and 3369B's Microsoft
+/// Entra ID sign-in in the browser for the SQL Server kind (Azure SQL), which the driver itself carries out.
 /// </summary>
 public sealed record ServerConnection(
     string Name, ServerKind Kind, string Server = "", string Database = "", string Driver = "", string Text = "",
-    bool WindowsSignIn = true, string User = "", bool TrustCertificate = false, bool AllowChanges = false)
+    bool WindowsSignIn = true, string User = "", bool TrustCertificate = false, bool AllowChanges = false,
+    string Schema = "", string Warehouse = "", string Role = "", string HttpPath = "", bool BrowserSignIn = false)
 {
     private const string DefaultSqlServerDriver = "ODBC Driver 18 for SQL Server";
+    private const string DefaultSnowflakeDriver = "Snowflake ODBC";
+    private const string DefaultDatabricksDriver = "Databricks ODBC Driver";
+    private const string SnowflakePattern = "^Snowflake";
+    private const string DatabricksPattern = "^(Databricks|Simba Spark)";
+
+    /// <summary>Where a missing maker's driver is downloaded (3360A, 3361A); null for the kinds that name no maker.</summary>
+    public static string? DriverPage(ServerKind kind) => kind switch
+    {
+        ServerKind.Snowflake => "https://docs.snowflake.com/en/developer-guide/odbc/odbc-download",
+        ServerKind.Databricks => "https://docs.databricks.com/aws/en/integrations/odbc/download",
+        _ => null,
+    };
 
     /// <summary>
-    /// Every kind goes through ODBC, so nothing of Microsoft's ships with Quaero (the SqlClient package carries a native
-    /// DLL under Microsoft's own terms). "SQL Server" is the form that picks Microsoft's newest installed driver itself.
+    /// Every kind goes through ODBC, so nothing of Microsoft's, Snowflake's or Databricks' ships with Quaero (the SqlClient
+    /// package carries a native DLL under Microsoft's own terms). "SQL Server" is the form that picks Microsoft's newest
+    /// installed driver itself.
     /// </summary>
     public string ConnectionString(string? password) => Kind switch
     {
@@ -32,13 +49,37 @@ public sealed record ServerConnection(
                                 // a hint for servers that route reads to a replica; the real guard is ReadOnlyGuard
                                 + (AllowChanges ? "" : "ApplicationIntent=ReadOnly;"),
         ServerKind.OdbcDriver => Odbc(Driver, password),
+        ServerKind.Snowflake => Snowflake(password),
+        ServerKind.Databricks => Databricks(password),
         _ => password == null ? Text : $"{Text.TrimEnd().TrimEnd(';')};Pwd={Braced(password)}",
     };
+
+    private string Snowflake(string? password) =>
+        $"Driver={Braced(MakerDriver(SnowflakePattern, DefaultSnowflakeDriver))};Server={Braced(Server.Contains('.') ? Server : Server + ".snowflakecomputing.com")};Uid={Braced(User)};"
+        + (BrowserSignIn ? "Authenticator=externalbrowser;" : $"Pwd={Braced(password ?? "")};")
+        + Optional("Database", Database) + Optional("Schema", Schema) + Optional("Warehouse", Warehouse) + Optional("Role", Role);
+
+    // EnableTokenCache=0 is 3364A (a browser sign-in is not remembered); the beta driver documents it, the 2.x driver's docs do not say
+    private string Databricks(string? password) =>
+        $"Driver={Braced(MakerDriver(DatabricksPattern, DefaultDatabricksDriver))};Host={Braced(Server)};Port=443;HTTPPath={Braced(HttpPath)};SSL=1;"
+        + (BrowserSignIn ? "AuthMech=11;Auth_Flow=2;EnableTokenCache=0;" : $"AuthMech=3;Uid=token;Pwd={Braced(password ?? "")};")
+        + Optional("Catalog", Database) + Optional("Schema", Schema);
+
+    private static string Optional(string key, string value) => value.Length > 0 ? $"{key}={Braced(value)};" : "";
+
+    /// <summary>The first installed driver whose name matches, else the maker's usual name (so the missing-driver message can name it).</summary>
+    private static string MakerDriver(string pattern, string fallback) =>
+        InstalledDrivers().FirstOrDefault(d => Regex.IsMatch(d, pattern, RegexOptions.IgnoreCase)) ?? fallback;
+
+    public static bool MakerDriverInstalled(ServerKind kind) =>
+        InstalledDrivers().Any(d => Regex.IsMatch(d, kind == ServerKind.Snowflake ? SnowflakePattern : DatabricksPattern, RegexOptions.IgnoreCase));
 
     private string Odbc(string driver, string? password) =>
         $"Driver={Braced(driver)};Server={Braced(Server)};"
         + (Database.Length > 0 ? $"Database={Braced(Database)};" : "")
-        + (WindowsSignIn ? "Trusted_Connection=yes;" : $"Uid={Braced(User)};Pwd={Braced(password ?? "")};");
+        + (BrowserSignIn ? $"Authentication=ActiveDirectoryInteractive;Uid={Braced(User)};"
+            : WindowsSignIn ? "Trusted_Connection=yes;"
+            : $"Uid={Braced(User)};Pwd={Braced(password ?? "")};");
 
     /// <summary>Microsoft's newest "ODBC Driver N for SQL Server" among the installed drivers, if any.</summary>
     public static string? SqlServerDriver(IEnumerable<string> installed) =>
@@ -57,11 +98,14 @@ public sealed record ServerConnection(
         {
             ServerKind.SqlServer => SqlServerDriver(InstalledDrivers()) ?? DefaultSqlServerDriver,
             ServerKind.OdbcDriver => Driver,
+            ServerKind.Snowflake => MakerDriver(SnowflakePattern, DefaultSnowflakeDriver),
+            ServerKind.Databricks => MakerDriver(DatabricksPattern, DefaultDatabricksDriver),
             _ => Regex.Match(Text, @"(?i)\bdriver\s*=\s*\{?([^;}]+)").Groups[1].Value.Trim(),
         };
         if (driver.Length > 0 && !InstalledDrivers().Contains(driver, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                $"The ODBC driver \"{driver}\" is not installed. Quaero is a 64-bit program, so only 64-bit drivers count; install the maker's 64-bit driver and try again.");
+                $"The ODBC driver \"{driver}\" is not installed. Quaero is a 64-bit program, so only 64-bit drivers count; install the maker's 64-bit driver"
+                + (DriverPage(Kind) is { } page ? $" ({page})" : "") + " and try again.");
 
         var connection = new OdbcConnection(ConnectionString(password));
         try

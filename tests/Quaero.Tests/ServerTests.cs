@@ -68,6 +68,54 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public void SnowflakeAndDatabricksBuildTheirOdbcTextFromTheFormsFieldsAndABrowserSignInNeedsNoPassword()
+    {
+        var snowflake = new ServerConnection("s", ServerKind.Snowflake, "org-acct", "SALES", User: "me", Warehouse: "WH", Role: "ANALYST");
+        var databricks = new ServerConnection("d", ServerKind.Databricks, "adb-1.azuredatabricks.net", "main", HttpPath: "/sql/1.0/warehouses/abc", Schema: "default");
+
+        Assert.Contains("Server={org-acct.snowflakecomputing.com};Uid={me};Pwd={pw};Database={SALES};Warehouse={WH};Role={ANALYST};", snowflake.ConnectionString("pw"));
+        Assert.Contains("Authenticator=externalbrowser;", (snowflake with { BrowserSignIn = true }).ConnectionString(null));
+        Assert.DoesNotContain("Pwd=", (snowflake with { BrowserSignIn = true }).ConnectionString(null));
+        Assert.Contains("Host={adb-1.azuredatabricks.net};Port=443;HTTPPath={/sql/1.0/warehouses/abc};SSL=1;AuthMech=3;Uid=token;Pwd={tok};Catalog={main};Schema={default};", databricks.ConnectionString("tok"));
+        Assert.Contains("AuthMech=11;Auth_Flow=2;EnableTokenCache=0;", (databricks with { BrowserSignIn = true }).ConnectionString(null));
+    }
+
+    [Fact]
+    public void SqlServerCanSignInWithMicrosoftEntraIdInTheBrowserWithoutAPassword()
+    {
+        var azure = new ServerConnection("n", ServerKind.SqlServer, "x.database.windows.net", "db", WindowsSignIn: false, User: "me@firm.no", BrowserSignIn: true);
+
+        var text = azure.ConnectionString(null);
+
+        Assert.Contains("Authentication=ActiveDirectoryInteractive;Uid={me@firm.no};", text);
+        Assert.DoesNotContain("Pwd=", text);
+        Assert.DoesNotContain("Trusted_Connection", text);
+    }
+
+    [Fact]
+    public void ADatabricksAccessTokenNeverReachesTheFile()
+    {
+        var path = Path.Combine(_dir, "connections.json");
+        var store = new ConnectionStore(path);
+
+        store.Save(new ServerConnection(_target, ServerKind.Databricks, "host", HttpPath: "/p"), "dapi-secret-token");
+
+        Assert.DoesNotContain("dapi-secret-token", File.ReadAllText(path));
+        Assert.Equal("dapi-secret-token", store.Password(_target));
+        Assert.Equal(ServerKind.Databricks, store.Load().Single().Kind);
+    }
+
+    [Fact]
+    public void AMissingSnowflakeDriverIsNamedWithTheMakersDownloadPage()
+    {
+        if (ServerConnection.MakerDriverInstalled(ServerKind.Snowflake)) return;
+        var error = Assert.Throws<InvalidOperationException>(() => new ServerConnection("n", ServerKind.Snowflake, "acct", User: "me").Open("pw"));
+
+        Assert.Contains("Snowflake ODBC", error.Message);
+        Assert.Contains("docs.snowflake.com", error.Message);
+    }
+
+    [Fact]
     public void AMissingOdbcDriverIsNamedNotLeftToTheDriversOwnError()
     {
         var connection = new ServerConnection("n", ServerKind.OdbcDriver, "srv", Driver: "NetezzaSQL No Such Driver");

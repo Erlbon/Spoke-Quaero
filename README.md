@@ -1,7 +1,8 @@
 # Spoke-Quaero
 
 The CSV and SQL client for [Roda](https://github.com/Erlbon/Roda): open a CSV file, query it with SQL, see the result
-in a grid, export it to CSV or Excel. *Quaero* is Latin for "I ask, I seek", the word "query" comes from. Like every
+in a grid, export it to CSV or Excel. It also reads Excel files and queries Snowflake, Databricks, SQL Server and other
+ODBC databases. *Quaero* is Latin for "I ask, I seek", the word "query" comes from. Like every
 Roda Spoke, it has a repository and a licence of its own: Apache 2.0.
 
 It is a program of its own: it runs with or without Roda. In Roda it is a part on the Spokes page, fetched from this
@@ -45,7 +46,34 @@ behind it are in Roda's `docs/ROADMAP.md`, section 3az (cards 3320-3329).
   its settings. This is a look at the words of the SQL, not a parser; the real guard is a read-only login on the server.
 - Opening a server in the list shows its tables and views; a double-click puts the name in the SQL.
 
-Next slices: Snowflake and Databricks, then .xlsx in (Roda's roadmap, 3az).
+## What it does (third slice, 17 Dec 2026): Excel files, Snowflake and Databricks
+
+- **Excel in.** Open... also takes `.xlsx` and `.xlsm` files: every visible sheet becomes a table, named from the file and
+  the sheet (sheet `Q1` of `Sales.xlsx` is `Sales_Q1`). The header is the first row with as many filled cells as the
+  widest row, so a title above it is skipped. A merged cell's value fills the whole merged area below the header. A
+  column of numbers, dates or yes/no values keeps that type; a column that mixes kinds is text. A formula gives the
+  value Excel last saved. The file is read with sharing, so it can stay open in Excel. A workbook is read into memory
+  first, so one too big for the PC's free memory is refused, with a hint to save the sheet as CSV. Old `.xls` files are
+  not read: save them as `.xlsx`.
+- **Snowflake and Databricks** are connection kinds of their own, both through the maker's ODBC driver (Snowflake ODBC
+  4.x, Databricks ODBC Driver), so nothing of theirs ships with Quaero. A missing driver is named, and the dialog has a
+  "Get the driver..." button to its download page. Snowflake takes the account and, if wanted, database, schema,
+  warehouse and role, and signs in with a user name and password or in your browser. Databricks takes the host and the
+  HTTP path and, if wanted, catalog and schema, and signs in with an access token or in your browser. Passwords and
+  tokens go to the Credential Manager. A browser sign-in is not remembered by Quaero: for Databricks it asks the driver
+  not to keep one; Snowflake's driver may keep its own, and no setting to stop that was found. Not tried against a real
+  account: none was available on the build PC.
+- **Microsoft Entra ID** sign-in in the browser is an extra choice on the SQL Server kind (Azure SQL); Microsoft's ODBC
+  driver does the sign-in. Not tried against Azure.
+- **The look** follows Roda's design rules: Jost, cut corners, raised buttons and thin double lines.
+
+Command-line tools that go with these services (not part of Quaero, installed by the user):
+[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli),
+[Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install),
+[Snowflake CLI](https://github.com/snowflakedb/snowflake-cli/releases) and
+[SnowSQL](https://docs.snowflake.com/en/user-guide/snowsql-install-config). The drivers:
+[Snowflake ODBC](https://docs.snowflake.com/en/developer-guide/odbc/odbc-download),
+[Databricks ODBC](https://docs.databricks.com/aws/en/integrations/odbc/download).
 
 ## Build and test
 
