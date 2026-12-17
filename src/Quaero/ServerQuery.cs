@@ -12,8 +12,8 @@ namespace Quaero;
 public enum ServerKind { SqlServer, OdbcDriver, OdbcText }
 
 /// <summary>
-/// A saved way into one database (3342A). The password is not part of it: it lives in Windows' Credential Manager
-/// (3z, 3343A), and the connection text of an ODBC connection is saved without its PWD part.
+/// A saved way into one database (3352A). The password is not part of it: it lives in Windows' Credential Manager
+/// (3z, 3353A), and the connection text of an ODBC connection is saved without its PWD part.
 /// </summary>
 public sealed record ServerConnection(
     string Name, ServerKind Kind, string Server = "", string Database = "", string Driver = "", string Text = "",
@@ -90,7 +90,7 @@ public sealed record ServerConnection(
             : key.GetValueNames().Where(n => key.GetValue(n) as string == "Installed").OrderBy(n => n).ToList();
     }
 
-    /// <summary>Tables and views as schema.name, system schemas left out (3346A).</summary>
+    /// <summary>Tables and views as schema.name, system schemas left out (3356A).</summary>
     public static IReadOnlyList<string> Tables(DbConnection connection)
     {
         var table = connection.GetSchema("Tables");
@@ -107,7 +107,7 @@ public sealed record ServerConnection(
 }
 
 /// <summary>
-/// 3344A: a read-only connection runs only a single SELECT or WITH query. A look at the words outside quotes and comments,
+/// 3354A: a read-only connection runs only a single SELECT or WITH query. A look at the words outside quotes and comments,
 /// not a parser: it refuses what it cannot tell apart from a write, and the real fence stays a read-only login on the server.
 /// </summary>
 public static class ReadOnlyGuard
