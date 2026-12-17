@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -10,6 +14,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace Quaero;
@@ -17,6 +22,8 @@ namespace Quaero;
 public partial class MainWindow : Window
 {
     public static readonly RoutedCommand RunCommand = new();
+    public static readonly RoutedCommand NewTabCommand = new();
+    public static readonly RoutedCommand CloseTabCommand = new();
 
     private static readonly (char Char, string Label)[] Separators =
         { (';', "; semicolon"), (',', ", comma"), ('\t', "Tab"), ('|', "| bar") };
@@ -24,11 +31,80 @@ public partial class MainWindow : Window
     private const string LoadingMarker = "Loading...";
     private const string FilesTarget = "Files and kept results";
 
+    /// <summary>A table or view in a tree: of a server, or (Server null) an opened file, sheet or kept result.</summary>
+    private sealed record TableNode(string Name, ServerConnection? Server);
+
+    private sealed record ColumnNode(string Name);
+
+    /// <summary>3370B: a query tab. The SQL and the target are the tab's; its result is kept by the engine under the tab's Id.</summary>
+    private sealed class QueryTab : INotifyPropertyChanged
+    {
+        private string _title;
+        private string _sql;
+
+        public QueryTab(int id, string title, string sql, string target, string? file = null)
+        {
+            Id = id;
+            _title = title;
+            _sql = sql;
+            Target = target;
+            File = file;
+            SavedText = sql;
+        }
+
+        public int Id { get; }
+
+        public string? File { get; set; }
+
+        public string Target { get; set; }
+
+        /// <summary>What the file holds as far as this tab knows; a tab on a file is changed when its SQL differs.</summary>
+        public string SavedText { get; set; }
+
+        public string Title
+        {
+            get => _title;
+            set
+            {
+                _title = value;
+                Changed();
+            }
+        }
+
+        public string Sql
+        {
+            get => _sql;
+            set
+            {
+                _sql = value;
+                Changed();
+            }
+        }
+
+        public bool Dirty => File != null && Sql != SavedText;
+
+        public string Display => (Dirty ? "● " : "") + Title;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Display)));
+
+        // what screen readers and UI automation read as the tab's name
+        public override string ToString() => Display;
+    }
+
     private readonly QueryEngine _engine = new();
     private readonly ConnectionStore _store = new(ConnectionStore.DefaultPath);
+    private readonly WorkStore _work = new(WorkStore.DefaultFolder);
+    private readonly ObservableCollection<QueryTab> _tabs = new();
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly Stopwatch _activity = new();
     private List<ServerConnection> _servers = new();
     private CancellationTokenSource? _cancel;
+    private string _activityText = "";
     private bool _busy;
+    private bool _switching;
+    private int _nextTab;
     private char _decimalSign = '.';
 
     public MainWindow(string[] files)
@@ -36,19 +112,174 @@ public partial class MainWindow : Window
         InitializeComponent();
         SeparatorBox.ItemsSource = Separators.Select(s => s.Label).ToList();
         SeparatorBox.SelectedIndex = 0;
+        _tick.Tick += (_, _) => ShowActivity();
+        TabStrip.ItemsSource = _tabs;
         ReloadServers();
+        RestoreTabs();
+        Closing += (_, _) => RememberTabs();
         Closed += (_, _) => _engine.Dispose();
-        Loaded += (_, _) => OpenFiles(files);
+        Loaded += (_, _) => _ = OpenFiles(files);
     }
+
+    private QueryTab? Current => TabStrip.SelectedItem as QueryTab;
+
+    // ---- tabs (3370B) ----
+
+    private QueryTab NewTab(string sql = "", string? file = null, string? title = null)
+    {
+        var tab = new QueryTab(_nextTab++, title ?? $"Query {_nextTab}", sql, TargetBox.SelectedItem as string ?? FilesTarget, file);
+        _tabs.Add(tab);
+        TabStrip.SelectedItem = tab;
+        return tab;
+    }
+
+    private void RestoreTabs()
+    {
+        var (saved, selected) = _work.LoadTabs();
+        foreach (var state in saved)
+        {
+            var file = state.File != null && File.Exists(state.File) ? state.File : null;
+            var tab = new QueryTab(_nextTab++, state.Title, state.Sql, state.Target, file);
+            // a file's text is read afresh, unless the tab held changes that were never saved
+            if (file != null && !state.Dirty) tab.Sql = tab.SavedText = File.ReadAllText(file);
+            else if (file != null) tab.SavedText = File.ReadAllText(file);
+            _tabs.Add(tab);
+        }
+        if (_tabs.Count == 0) NewTab();
+        else TabStrip.SelectedIndex = Math.Clamp(selected, 0, _tabs.Count - 1);
+    }
+
+    private void RememberTabs()
+    {
+        try
+        {
+            _work.SaveTabs(_tabs.Select(t => new TabState(t.Title, t.File, t.Sql, t.Target, t.Dirty)), TabStrip.SelectedIndex);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the tabs are a convenience: not being able to keep them must not stop Quaero from closing
+        }
+    }
+
+    private void OnTabSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (_switching || Current is not { } tab) return;
+        _switching = true;
+        SqlBox.Text = tab.Sql;
+        TargetBox.SelectedItem = TargetBox.Items.Contains(tab.Target) ? tab.Target : FilesTarget;
+        _engine.Slot = tab.Id;
+        if (_engine.Result is { } result) ShowResult(result);
+        else ClearResult();
+        _switching = false;
+    }
+
+    private void OnSqlChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_switching || Current is not { } tab) return;
+        tab.Sql = SqlBox.Text;
+    }
+
+    private void OnTargetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_switching || Current is not { } tab || TargetBox.SelectedItem is not string target) return;
+        tab.Target = target;
+    }
+
+    private void OnNewTab(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (!_busy) NewTab();
+    }
+
+    private void OnCloseTab(object sender, RoutedEventArgs e)
+    {
+        if (!_busy && ((FrameworkElement)sender).Tag is QueryTab tab) CloseTab(tab);
+    }
+
+    private void OnCloseCurrentTab(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (!_busy && Current is { } tab) CloseTab(tab);
+    }
+
+    private void CloseTab(QueryTab tab)
+    {
+        if (tab.Dirty)
+        {
+            var answer = MessageBox.Show(this, $"Save the changes to {tab.Title}?", "Quaero", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !SaveTab(tab))) return;
+        }
+        var index = _tabs.IndexOf(tab);
+        var wasCurrent = tab == Current;
+        _tabs.Remove(tab);
+        _engine.DropResult(tab.Id);
+        if (_tabs.Count == 0) NewTab();
+        else if (wasCurrent) TabStrip.SelectedIndex = Math.Min(index, _tabs.Count - 1);
+    }
+
+    private void OnSaveSql(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (Current is { } tab) SaveTab(tab);
+    }
+
+    /// <summary>Writes the tab's SQL to its file, asking for one the first time. False when the user cancelled or it could not be written.</summary>
+    private bool SaveTab(QueryTab tab)
+    {
+        var path = tab.File;
+        if (path == null)
+        {
+            var dialog = new SaveFileDialog { Filter = "SQL file (*.sql)|*.sql", FileName = tab.Title + ".sql", DefaultExt = ".sql" };
+            if (dialog.ShowDialog(this) != true) return false;
+            path = dialog.FileName;
+        }
+        try
+        {
+            File.WriteAllText(path, tab.Sql, new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowError($"{Path.GetFileName(path)} could not be saved: {ex.Message}");
+            return false;
+        }
+        tab.File = path;
+        tab.Title = Path.GetFileName(path);
+        tab.SavedText = tab.Sql;
+        tab.Changed();
+        return true;
+    }
+
+    private void OpenSqlFile(string path)
+    {
+        path = Path.GetFullPath(path);
+        var open = _tabs.FirstOrDefault(t => string.Equals(t.File, path, StringComparison.OrdinalIgnoreCase));
+        if (open != null)
+        {
+            TabStrip.SelectedItem = open;
+            return;
+        }
+        var text = File.ReadAllText(path);
+        // an empty scratch tab is used up rather than left beside the file
+        if (Current is { File: null } scratch && string.IsNullOrWhiteSpace(scratch.Sql))
+        {
+            scratch.File = path;
+            scratch.Title = Path.GetFileName(path);
+            scratch.Sql = scratch.SavedText = text;
+            _switching = true;
+            SqlBox.Text = text;
+            _switching = false;
+            return;
+        }
+        NewTab(text, path, Path.GetFileName(path));
+    }
+
+    // ---- opening files ----
 
     private void OnOpen(object sender, ExecutedRoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "CSV and Excel files (*.csv;*.tsv;*.txt;*.xlsx)|*.csv;*.tsv;*.txt;*.xlsx|All files (*.*)|*.*",
+            Filter = "CSV, Excel and SQL files (*.csv;*.tsv;*.txt;*.xlsx;*.sql)|*.csv;*.tsv;*.txt;*.xlsx;*.sql|All files (*.*)|*.*",
             Multiselect = true,
         };
-        if (dialog.ShowDialog(this) == true) OpenFiles(dialog.FileNames);
+        if (dialog.ShowDialog(this) == true) _ = OpenFiles(dialog.FileNames);
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
@@ -59,28 +290,40 @@ public partial class MainWindow : Window
 
     private void OnDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files) OpenFiles(files);
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files) _ = OpenFiles(files);
     }
 
-    /// <summary>Opens the files; with an empty SQL box the first one is shown at once, so a file opens to its rows.</summary>
-    private void OpenFiles(string[] files)
+    /// <summary>Opens the files; with an empty SQL box the first data file is shown at once, so a file opens to its rows.</summary>
+    private async Task OpenFiles(string[] files)
     {
         if (_busy || files.Length == 0) return;
         CsvSource? first = null;
-        foreach (var file in files)
+        SetBusy(true);
+        try
         {
-            try
+            foreach (var file in files)
             {
-                first ??= _engine.OpenFile(file)[0];
-            }
-            catch (Exception ex)
-            {
-                ShowError($"{Path.GetFileName(file)} could not be opened: {ex.Message}");
-                return;
+                try
+                {
+                    if (file.EndsWith(".sql", StringComparison.OrdinalIgnoreCase)) OpenSqlFile(file);
+                    else
+                    {
+                        var opened = await Working($"Opening {Path.GetFileName(file)}...", () => _engine.OpenFile(file));
+                        first ??= opened[0];
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ShowError($"{Path.GetFileName(file)} could not be opened: {ex.Message}");
+                    return;
+                }
             }
         }
-        SourceList.ItemsSource = null;
-        SourceList.ItemsSource = _engine.Sources;
+        finally
+        {
+            SetBusy(false);
+            RefreshSources();
+        }
         if (first != null && string.IsNullOrWhiteSpace(SqlBox.Text))
         {
             SqlBox.Text = $"select * from {first.Name}";
@@ -88,10 +331,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnSourceDoubleClick(object sender, MouseButtonEventArgs e)
+    private void RefreshSources()
     {
-        if (SourceList.SelectedItem is CsvSource source) SqlBox.SelectedText = source.Name;
+        SourceTree.Items.Clear();
+        foreach (var source in _engine.Sources)
+            SourceTree.Items.Add(new TreeViewItem { Header = source.Name, ToolTip = source.Path, Tag = new TableNode(source.Name, null), Items = { LoadingMarker } });
     }
+
+    // ---- running ----
 
     private void OnRun(object sender, ExecutedRoutedEventArgs e) => _ = RunAsync();
 
@@ -102,25 +349,26 @@ public partial class MainWindow : Window
         var server = TargetBox.SelectedIndex > 0 ? _servers[TargetBox.SelectedIndex - 1] : null;
         using var cancel = new CancellationTokenSource();
         _cancel = cancel;
-        SetBusy(true, "Running...");
-        CancelButton.Visibility = server == null ? Visibility.Collapsed : Visibility.Visible;
-        Grid.ItemsSource = null;
-        Grid.Columns.Clear();
+        SetBusy(true);
+        StartActivity("Running...");
+        CancelButton.Visibility = Visibility.Visible;
+        ClearResult();
         try
         {
             QueryResult result;
             if (server == null)
             {
-                result = await Task.Run(() => _engine.Run(sql));
+                result = await Task.Run(() => _engine.Run(sql, cancel.Token));
             }
             else
             {
                 var password = _store.Password(server.Name);
-                var watch = Stopwatch.StartNew();
                 result = await Task.Run(() => _engine.RunServer(server, password, sql, cancel.Token, rows =>
-                    Dispatcher.BeginInvoke(() => Status.Text = $"Fetching from {server.Name}: {rows:N0} rows, {watch.Elapsed.TotalSeconds:0} s")));
+                    Dispatcher.BeginInvoke(() => _activityText = $"Fetching from {server.Name}: {rows:N0} rows")));
             }
+            StopActivity();
             ShowResult(result);
+            Remember(new HistoryEntry(DateTime.Now, server?.Name ?? FilesTarget, sql, result.Columns.Count == 0 ? null : result.RowCount, result.Elapsed.TotalSeconds, null));
             var sep = _engine.SeparatorFor(sql);
             var index = Array.FindIndex(Separators, s => s.Char == sep);
             SeparatorBox.SelectedIndex = index >= 0 ? index : 0;
@@ -128,17 +376,84 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError(cancel.IsCancellationRequested ? "Cancelled." : ex.Message);
+            StopActivity();
+            if (cancel.IsCancellationRequested) ShowError("Cancelled.");
+            else
+            {
+                ShowError(ex.Message);
+                Remember(new HistoryEntry(DateTime.Now, server?.Name ?? FilesTarget, sql, null, _activity.Elapsed.TotalSeconds, ex.Message));
+            }
         }
         finally
         {
+            StopActivity();
             CancelButton.Visibility = Visibility.Collapsed;
             _cancel = null;
-            SetBusy(false, null);
+            SetBusy(false);
         }
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => _cancel?.Cancel();
+
+    private void Remember(HistoryEntry entry)
+    {
+        try
+        {
+            _work.AddHistory(entry);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the history is a convenience: not being able to write it must not turn a good query into an error
+        }
+    }
+
+    private void OnHistory(object sender, RoutedEventArgs e)
+    {
+        var window = new HistoryWindow(this, _work.LoadHistory(), (Style)Resources[typeof(Button)], _work.ClearHistory);
+        if (window.ShowDialog() == true && window.Chosen != null) SqlBox.Text = window.Chosen;
+    }
+
+    // ---- progress (3375A: every longer process shows a moving bar and its elapsed time) ----
+
+    private void StartActivity(string text)
+    {
+        _activityText = text;
+        _activity.Restart();
+        ActivityBar.Visibility = Visibility.Visible;
+        Status.Foreground = Brushes.Black;
+        ShowActivity();
+        _tick.Start();
+    }
+
+    private void ShowActivity() => Status.Text = $"{_activityText} · {Elapsed(_activity.Elapsed)}";
+
+    private void StopActivity()
+    {
+        _tick.Stop();
+        _activity.Stop();
+        ActivityBar.Visibility = Visibility.Collapsed;
+    }
+
+    public static string Elapsed(TimeSpan time) =>
+        time.TotalSeconds < 60 ? $"{time.TotalSeconds:0} s" : $"{(int)time.TotalMinutes}:{time.Seconds:00} min";
+
+    /// <summary>Runs the work off the window's thread under the progress bar; inside another running process it just runs.</summary>
+    private async Task<T> Working<T>(string text, Func<T> work)
+    {
+        if (_tick.IsEnabled) return await Task.Run(work);
+        StartActivity(text);
+        try
+        {
+            return await Task.Run(work);
+        }
+        finally
+        {
+            StopActivity();
+            Status.Text = "";
+        }
+    }
+
+    // ---- servers and the trees (3373A) ----
 
     private void ReloadServers()
     {
@@ -168,7 +483,8 @@ public partial class MainWindow : Window
         if (_engine.KeptTables.Count > 0)
         {
             var kept = new TreeViewItem { Header = "Kept results", IsExpanded = true };
-            foreach (var name in _engine.KeptTables) kept.Items.Add(new TreeViewItem { Header = name, Tag = name });
+            foreach (var name in _engine.KeptTables)
+                kept.Items.Add(new TreeViewItem { Header = name, Tag = new TableNode(name, null), Items = { LoadingMarker } });
             ServerTree.Items.Add(kept);
         }
     }
@@ -193,37 +509,73 @@ public partial class MainWindow : Window
 
     private async void OnTreeExpanded(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is not TreeViewItem { Tag: ServerConnection server } node
-            || node.Items.Count != 1 || node.Items[0] as string != LoadingMarker) return;
-        var password = _store.Password(server.Name);
+        if (e.OriginalSource is not TreeViewItem node || node.Items.Count != 1 || node.Items[0] as string != LoadingMarker) return;
         try
         {
-            var tables = await Task.Run(() =>
+            switch (node.Tag)
             {
-                using var connection = server.Open(password);
-                return ServerConnection.Tables(connection);
-            });
-            node.Items.Clear();
-            foreach (var table in tables) node.Items.Add(new TreeViewItem { Header = table, Tag = table });
+                case ServerConnection server:
+                    var password = _store.Password(server.Name);
+                    var tables = await Working($"Reading the tables of {server.Name}...", () =>
+                    {
+                        using var connection = server.Open(password);
+                        return ServerConnection.Tables(connection);
+                    });
+                    node.Items.Clear();
+                    foreach (var table in tables)
+                        node.Items.Add(new TreeViewItem { Header = table, Tag = new TableNode(table, server), Items = { LoadingMarker } });
+                    break;
+                case TableNode { Server: { } owner } table:
+                    var secret = _store.Password(owner.Name);
+                    var columns = await Working($"Reading the columns of {table.Name}...", () =>
+                    {
+                        using var connection = owner.Open(secret);
+                        return ServerConnection.Columns(connection, table.Name);
+                    });
+                    ShowColumns(node, columns);
+                    break;
+                case TableNode table:
+                    // the engine's one connection is in use while a query or an open runs: the node waits and is tried again
+                    if (_busy)
+                    {
+                        node.IsExpanded = false;
+                        break;
+                    }
+                    ShowColumns(node, _engine.ColumnsOf(table.Name));
+                    break;
+            }
         }
         catch (Exception ex)
         {
-            ShowError($"{server.Name}: {ex.Message}");
+            ShowError($"{(node.Header as string)}: {ex.Message}");
             node.IsExpanded = false;
         }
     }
 
+    private static void ShowColumns(TreeViewItem node, IReadOnlyList<(string Name, string Type)> columns)
+    {
+        node.Items.Clear();
+        foreach (var (name, type) in columns)
+            node.Items.Add(new TreeViewItem { Header = $"{name}   {type}", Tag = new ColumnNode(name) });
+    }
+
+    private static string AsName(string column) => Regex.IsMatch(column, @"^[A-Za-z_][A-Za-z0-9_]*$") ? column : "\"" + column.Replace("\"", "\"\"") + "\"";
+
     private void OnTreeDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (ServerTree.SelectedItem is not TreeViewItem node) return;
-        if (node.Tag is ServerConnection server)
+        if (((TreeView)sender).SelectedItem is not TreeViewItem node) return;
+        switch (node.Tag)
         {
-            TargetBox.SelectedItem = server.Name;
-        }
-        else if (node.Tag is string table)
-        {
-            TargetBox.SelectedItem = (node.Parent as TreeViewItem)?.Tag is ServerConnection owner ? owner.Name : FilesTarget;
-            SqlBox.SelectedText = table;
+            case ServerConnection server:
+                TargetBox.SelectedItem = server.Name;
+                break;
+            case TableNode table:
+                TargetBox.SelectedItem = table.Server?.Name ?? FilesTarget;
+                SqlBox.SelectedText = table.Name;
+                break;
+            case ColumnNode column:
+                SqlBox.SelectedText = AsName(column.Name);
+                break;
         }
         e.Handled = true;
     }
@@ -259,8 +611,20 @@ public partial class MainWindow : Window
         return window.ShowDialog() == true && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
     }
 
+    // ---- the result ----
+
+    private void ClearResult()
+    {
+        Grid.ItemsSource = null;
+        Grid.Columns.Clear();
+        ExportButton.IsEnabled = KeepButton.IsEnabled = false;
+        if (!_busy) Status.Text = "";
+    }
+
     private void ShowResult(QueryResult result)
     {
+        Grid.ItemsSource = null;
+        Grid.Columns.Clear();
         for (var i = 0; i < result.Columns.Count; i++)
             Grid.Columns.Add(new DataGridTextColumn
             {
@@ -287,7 +651,8 @@ public partial class MainWindow : Window
         var sep = Separators[Math.Max(0, SeparatorBox.SelectedIndex)].Char;
         var xlsx = path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
         var text = Status.Text;
-        SetBusy(true, "Exporting...");
+        SetBusy(true);
+        StartActivity("Exporting...");
         try
         {
             await Task.Run(() =>
@@ -295,28 +660,27 @@ public partial class MainWindow : Window
                 if (xlsx) _engine.ExportXlsx(path);
                 else _engine.ExportCsv(path, sep, _decimalSign);
             });
-            Status.Text = $"{text} · saved as {Path.GetFileName(path)}";
+            StopActivity();
+            Status.Text = $"{text} · saved as {Path.GetFileName(path)} in {Elapsed(_activity.Elapsed)}";
         }
         catch (Exception ex)
         {
+            StopActivity();
             ShowError(ex.Message);
         }
         finally
         {
-            SetBusy(false, null);
+            StopActivity();
+            SetBusy(false);
         }
     }
 
-    private void SetBusy(bool busy, string? text)
+    private void SetBusy(bool busy)
     {
         _busy = busy;
         RunButton.IsEnabled = !busy;
+        TabStrip.IsEnabled = !busy;
         ExportButton.IsEnabled = KeepButton.IsEnabled = !busy && _engine.Result is { Columns.Count: > 0 };
-        if (text != null)
-        {
-            Status.Foreground = Brushes.Black;
-            Status.Text = text;
-        }
     }
 
     private void ShowError(string message)

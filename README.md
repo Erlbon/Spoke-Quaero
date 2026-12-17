@@ -80,6 +80,25 @@ Command-line tools that go with these services (not part of Quaero, installed by
 [Snowflake ODBC](https://docs.snowflake.com/en/developer-guide/odbc/odbc-download),
 [Databricks ODBC](https://docs.databricks.com/aws/en/integrations/odbc/download).
 
+## What it does (fourth slice, 17 Dec 2026): tabs, history and columns
+
+- **Tabs.** Each query tab has its own SQL, its own target (the files or a server) and its own result. Ctrl+T opens a
+  tab, Ctrl+W closes one, and closing a tab frees its result. Quaero keeps the tabs and their SQL in its own folder in
+  Application Data and brings them back at the next start; results are not kept.
+- **SQL files.** Open..., a drop on the window and the command line take `.sql` files: a file opens as a tab named after
+  it, with a dot in front when changed. Save SQL... (Ctrl+S) writes the tab to its file, and asks for one the first time.
+  Closing a changed file's tab asks whether to save.
+- **History...** lists the last 500 runs, newest first: when, where, how many rows and how long, or the error. Use puts
+  the SQL back in the box; Clear history empties the list. It is a file on this PC only (`history.json`, next to
+  `connections.json`), and it holds the SQL as you wrote it.
+- **The tree goes down to columns.** A table, view, file, sheet or kept result opens to its columns and their types; a
+  double-click on a column puts its name in the SQL.
+- **Cancel** shows for every run now, and stops a long query on the files as well as a server fetch.
+- **Progress.** Every process that takes time (opening a file, a run, a fetch, reading a server's tables or columns, an
+  export) shows a moving bar and the elapsed time in the status line.
+
+Not tried: reading a server's columns against a real server.
+
 ## Build and test
 
 ```powershell

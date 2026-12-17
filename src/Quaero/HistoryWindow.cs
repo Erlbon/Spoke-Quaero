@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Quaero;
+
+/// <summary>3372A: the last runs, newest first; a double-click or Use puts the SQL back in the box.</summary>
+public sealed class HistoryWindow : Window
+{
+    public string? Chosen { get; private set; }
+
+    public HistoryWindow(Window owner, IReadOnlyList<HistoryEntry> entries, Style buttonStyle, Action clear)
+    {
+        Title = "History";
+        Owner = owner;
+        Width = 900;
+        Height = 480;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = new SolidColorBrush(Color.FromRgb(0xE4, 0xE6, 0xEA));
+        FontFamily = owner.FontFamily;
+        FontSize = owner.FontSize;
+
+        var list = new ListView { Margin = new Thickness(8, 8, 8, 4), BorderBrush = new SolidColorBrush(Color.FromRgb(0xC3, 0xC7, 0xCD)) };
+        var grid = new GridView();
+        grid.Columns.Add(new GridViewColumn { Header = "When", Width = 130, DisplayMemberBinding = new System.Windows.Data.Binding("When") });
+        grid.Columns.Add(new GridViewColumn { Header = "On", Width = 130, DisplayMemberBinding = new System.Windows.Data.Binding("On") });
+        grid.Columns.Add(new GridViewColumn { Header = "Result", Width = 170, DisplayMemberBinding = new System.Windows.Data.Binding("Result") });
+        grid.Columns.Add(new GridViewColumn { Header = "SQL", Width = 420, DisplayMemberBinding = new System.Windows.Data.Binding("FirstLine") });
+        list.View = grid;
+        list.ItemsSource = entries.Select(e => new Row(e)).ToList();
+
+        var use = new Button { Content = "Use", IsDefault = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
+        var clearButton = new Button { Content = "Clear history", Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
+        var close = new Button { Content = "Close", IsCancel = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 4, 8, 8), Children = { use, clearButton, close } };
+
+        void Choose()
+        {
+            if (list.SelectedItem is not Row row) return;
+            Chosen = row.Entry.Sql;
+            DialogResult = true;
+        }
+        use.Click += (_, _) => Choose();
+        list.MouseDoubleClick += (_, _) => Choose();
+        clearButton.Click += (_, _) =>
+        {
+            clear();
+            list.ItemsSource = null;
+        };
+
+        var panel = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(buttons);
+        panel.Children.Add(list);
+        Content = panel;
+    }
+
+    private sealed class Row
+    {
+        public Row(HistoryEntry entry) => Entry = entry;
+
+        public HistoryEntry Entry { get; }
+
+        public string When => Entry.Time.ToString("yyyy-MM-dd HH:mm");
+
+        public string On => Entry.Target;
+
+        public string Result => Entry.Error != null ? "failed: " + Entry.Error.ReplaceLineEndings(" ")
+            : Entry.Rows == null ? $"done · {Entry.Seconds:0.0} s"
+            : $"{Entry.Rows:N0} rows · {Entry.Seconds:0.0} s";
+
+        public string FirstLine => Entry.Sql.Trim().ReplaceLineEndings(" ");
+    }
+}
