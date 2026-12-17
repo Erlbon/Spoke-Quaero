@@ -104,6 +104,8 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _cancel;
     private string _activityText = "";
     private bool _busy;
+    private int _workingCount;
+    private bool _barOwnedByWorking;
     private bool _switching;
     private int _nextTab;
     private char _decimalSign = '.';
@@ -145,9 +147,20 @@ public partial class MainWindow : Window
         {
             var file = state.File != null && File.Exists(state.File) ? state.File : null;
             var tab = new QueryTab(_nextTab++, state.Title, state.Sql, state.Target, file);
-            // a file's text is read afresh, unless the tab held changes that were never saved
-            if (file != null && !state.Dirty) tab.Sql = tab.SavedText = File.ReadAllText(file);
-            else if (file != null) tab.SavedText = File.ReadAllText(file);
+            if (file != null)
+            {
+                try
+                {
+                    // a file's text is read afresh, unless the tab held changes that were never saved
+                    var text = File.ReadAllText(file);
+                    tab.SavedText = text;
+                    if (!state.Dirty) tab.Sql = text;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // a locked file must not stop Quaero from starting: the tab keeps the SQL saved with it
+                }
+            }
             _tabs.Add(tab);
         }
         if (_tabs.Count == 0) NewTab();
@@ -338,7 +351,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "CSV, Excel and SQL files (*.csv;*.tsv;*.txt;*.xlsx;*.sql)|*.csv;*.tsv;*.txt;*.xlsx;*.sql|All files (*.*)|*.*",
+            Filter = "CSV, Excel and SQL files (*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.sql)|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.sql|All files (*.*)|*.*",
             Multiselect = true,
         };
         if (dialog.ShowDialog(this) == true) _ = OpenFiles(dialog.FileNames);
@@ -485,6 +498,7 @@ public partial class MainWindow : Window
 
     private void StartActivity(string text)
     {
+        _barOwnedByWorking = false;
         _activityText = text;
         _activity.Restart();
         ActivityBar.Visibility = Visibility.Visible;
@@ -505,19 +519,28 @@ public partial class MainWindow : Window
     public static string Elapsed(TimeSpan time) =>
         time.TotalSeconds < 60 ? $"{time.TotalSeconds:0} s" : $"{(int)time.TotalMinutes}:{time.Seconds:00} min";
 
-    /// <summary>Runs the work off the window's thread under the progress bar; inside another running process it just runs.</summary>
+    /// <summary>
+    /// Runs the work off the window's thread under the progress bar; inside another running process it just runs. The bar is
+    /// stopped when the last such read ends, and not at all if a run has taken the bar over meanwhile (3733).
+    /// </summary>
     private async Task<T> Working<T>(string text, Func<T> work)
     {
-        if (_tick.IsEnabled) return await Task.Run(work);
-        StartActivity(text);
+        if (_workingCount++ == 0 && !_tick.IsEnabled)
+        {
+            StartActivity(text);
+            _barOwnedByWorking = true;
+        }
         try
         {
             return await Task.Run(work);
         }
         finally
         {
-            StopActivity();
-            Status.Text = "";
+            if (--_workingCount == 0 && _barOwnedByWorking)
+            {
+                StopActivity();
+                Status.Text = "";
+            }
         }
     }
 
@@ -526,6 +549,7 @@ public partial class MainWindow : Window
     private void ReloadServers()
     {
         _servers = _store.Load();
+        if (_store.TakeNotice() is { } notice) MessageBox.Show(notice, "Quaero", MessageBoxButton.OK, MessageBoxImage.Warning);
         var selected = TargetBox.SelectedItem as string;
         TargetBox.ItemsSource = new[] { FilesTarget }.Concat(_servers.Select(s => s.Name)).ToList();
         TargetBox.SelectedItem = selected != null && TargetBox.Items.Contains(selected) ? selected : FilesTarget;
@@ -540,6 +564,8 @@ public partial class MainWindow : Window
             var remove = new MenuItem { Header = "Remove" };
             remove.Click += (_, _) =>
             {
+                var sure = MessageBox.Show(this, $"Remove the connection {server.Name} and its saved password?", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (sure != MessageBoxResult.Yes) return;
                 _store.Remove(server.Name);
                 ReloadServers();
             };
@@ -627,7 +653,7 @@ public partial class MainWindow : Window
             node.Items.Add(new TreeViewItem { Header = $"{name}   {type}", Tag = new ColumnNode(name) });
     }
 
-    private static string AsName(string column) => Regex.IsMatch(column, @"^[A-Za-z_][A-Za-z0-9_]*$") ? column : "\"" + column.Replace("\"", "\"\"") + "\"";
+    private static string AsName(string column) => Regex.IsMatch(column, @"^[A-Za-z_][A-Za-z0-9_]*$") ? column : ServerConnection.QuoteName(null, column);
 
     private void OnTreeDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -639,10 +665,11 @@ public partial class MainWindow : Window
                 break;
             case TableNode table:
                 TargetBox.SelectedItem = table.Server?.Name ?? FilesTarget;
-                SqlBox.SelectedText = table.Name;
+                SqlBox.SelectedText = table.Server == null ? table.Name : string.Join(".", table.Name.Split('.', 2).Select(part => ServerConnection.QuoteName(table.Server, part)));
                 break;
             case ColumnNode column:
-                SqlBox.SelectedText = AsName(column.Name);
+                var owner = (node.Parent as TreeViewItem)?.Tag is TableNode { Server: { } columnServer } ? columnServer : null;
+                SqlBox.SelectedText = ServerConnection.QuoteName(owner, column.Name);
                 break;
         }
         e.Handled = true;

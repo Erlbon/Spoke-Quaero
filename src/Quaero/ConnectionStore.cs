@@ -24,8 +24,46 @@ public sealed class ConnectionStore
     public static string DefaultPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spoke-Quaero", "connections.json");
 
-    public List<ServerConnection> Load() =>
-        File.Exists(_path) ? JsonSerializer.Deserialize<List<ServerConnection>>(File.ReadAllText(_path), Json) ?? new() : new();
+    private string? _notice;
+
+    /// <summary>
+    /// The saved connections. A damaged file is moved aside (connections.json.bad) so the next Save does not overwrite it, and
+    /// an unreadable one is left alone; either way Quaero starts with none and TakeNotice says why, once.
+    /// </summary>
+    public List<ServerConnection> Load()
+    {
+        if (!File.Exists(_path)) return new();
+        try
+        {
+            return JsonSerializer.Deserialize<List<ServerConnection>>(File.ReadAllText(_path), Json) ?? new();
+        }
+        catch (JsonException)
+        {
+            File.Move(_path, _path + ".bad", overwrite: true);
+            _notice = $"The saved connections file was damaged. It was kept as {_path}.bad and Quaero starts without connections.";
+            return new();
+        }
+        catch (IOException ex)
+        {
+            _notice = $"The saved connections could not be read ({ex.Message}). Quaero starts without them; the file is left as it is.";
+            return new();
+        }
+    }
+
+    public string? TakeNotice()
+    {
+        var notice = _notice;
+        _notice = null;
+        return notice;
+    }
+
+    // written beside the file and moved over it, so a crash in the middle never leaves a half-written connections.json
+    private void Write(IEnumerable<ServerConnection> connections)
+    {
+        var temp = _path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(connections, Json));
+        File.Move(temp, _path, overwrite: true);
+    }
 
     /// <summary>Adds or replaces the connection of that name. An empty password keeps the one already saved.</summary>
     public void Save(ServerConnection connection, string? password)
@@ -42,13 +80,13 @@ public sealed class ConnectionStore
         var all = Load().Where(c => !c.Name.Equals(connection.Name, StringComparison.OrdinalIgnoreCase)).ToList();
         all.Add(connection);
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        File.WriteAllText(_path, JsonSerializer.Serialize(all.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase), Json));
+        Write(all.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase));
         if (!string.IsNullOrEmpty(password)) CredentialManager.Write(Target(connection.Name), password);
     }
 
     public void Remove(string name)
     {
-        File.WriteAllText(_path, JsonSerializer.Serialize(Load().Where(c => !c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)), Json));
+        Write(Load().Where(c => !c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
         CredentialManager.Delete(Target(name));
     }
 

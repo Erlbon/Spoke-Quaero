@@ -114,6 +114,21 @@ public sealed record ServerConnection(
 
     private static string Braced(string value) => "{" + value.Replace("}", "}}") + "}";
 
+    private string TextDriver => Regex.Match(Text, @"(?i)\bdriver\s*=\s*\{?([^;}]+)").Groups[1].Value.Trim();
+
+    /// <summary>
+    /// A name as that server wants it quoted (3734): brackets for SQL Server, backticks for Databricks and for a MySQL or MariaDB
+    /// driver, double quotes otherwise, and for no server (DuckDB).
+    /// </summary>
+    public static string QuoteName(ServerConnection? server, string name)
+    {
+        var backtick = server is { Kind: ServerKind.Databricks }
+                       || (server is { Kind: ServerKind.OdbcDriver or ServerKind.OdbcText }
+                           && Regex.IsMatch(server.Kind == ServerKind.OdbcText ? server.TextDriver : server.Driver, "MySQL|MariaDB", RegexOptions.IgnoreCase));
+        var (open, close) = server?.Kind == ServerKind.SqlServer ? ('[', ']') : backtick ? ('`', '`') : ('"', '"');
+        return $"{open}{name.Replace(close.ToString(), close.ToString() + close)}{close}";
+    }
+
     /// <summary>Opens the connection; a missing ODBC driver is named with what to do, not left to the driver's own error.</summary>
     public DbConnection Open(string? password)
     {
@@ -123,7 +138,7 @@ public sealed record ServerConnection(
             ServerKind.OdbcDriver => Driver,
             ServerKind.Snowflake => MakerDriver(SnowflakePattern, DefaultSnowflakeDriver),
             ServerKind.Databricks => MakerDriver(DatabricksPattern, DefaultDatabricksDriver),
-            _ => Regex.Match(Text, @"(?i)\bdriver\s*=\s*\{?([^;}]+)").Groups[1].Value.Trim(),
+            _ => TextDriver,
         };
         if (driver.Length > 0 && !InstalledDrivers().Contains(driver, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException(
@@ -230,7 +245,7 @@ public static class ReadOnlyGuard
                 ended = true;
                 i++;
             }
-            else if (ch is '\'' or '"' or '[')
+            else if (ch is '\'' or '"' or '`' or '[')
             {
                 var close = ch == '[' ? ']' : ch;
                 var j = i + 1;

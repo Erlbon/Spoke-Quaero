@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Quaero.Tests;
 
-public sealed class DatabricksCliTests : IDisposable
+public sealed class CliConnectionTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("quaero-tests-").FullName;
 
@@ -65,6 +65,16 @@ public sealed class DatabricksCliTests : IDisposable
         {
             Environment.SetEnvironmentVariable("SNOWFLAKE_HOME", home);
         }
+    }
+
+    [Fact]
+    public void ATableHeaderWithATrailingCommentStillStartsItsOwnTable()
+    {
+        var all = SnowflakeCli.Parse("[dev]\naccount = 'dev-acct'\n[prod] # live\naccount = 'prod-acct'\n[\"other\"]  # more\naccount = 'o'\n");
+
+        Assert.Equal(new[] { "dev", "prod", "other" }, all.Keys);
+        Assert.Equal("dev-acct", all["dev"]["account"]);
+        Assert.Equal("prod-acct", all["prod"]["account"]);
     }
 
     [Theory]

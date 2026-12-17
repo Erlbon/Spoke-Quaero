@@ -51,7 +51,7 @@ public static class SnowflakeCli
         {
             var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
-            if (Regex.Match(line, @"^\[\s*(?:""([^""]+)""|([^\]]+?))\s*\]$") is { Success: true } table)
+            if (Regex.Match(line, @"^\[\s*(?:""([^""]+)""|([^\]]+?))\s*\]\s*(?:#.*)?$") is { Success: true } table)
             {
                 current = all[table.Groups[1].Success ? table.Groups[1].Value : table.Groups[2].Value] = new(StringComparer.OrdinalIgnoreCase);
                 continue;
