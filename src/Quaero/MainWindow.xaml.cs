@@ -120,6 +120,8 @@ public partial class MainWindow : Window
         SqlBox.TextArea.TextEntered += OnSqlTextEntered;
         SeparatorBox.ItemsSource = Separators.Select(s => s.Label).ToList();
         SeparatorBox.SelectedIndex = 0;
+        AiFormatBox.ItemsSource = new[] { "CSV", "Parquet" };
+        AiFormatBox.SelectedIndex = 0;
         _tick.Tick += (_, _) => ShowActivity();
         TabStrip.ItemsSource = _tabs;
         ReloadServers();
@@ -714,7 +716,7 @@ public partial class MainWindow : Window
     {
         Grid.ItemsSource = null;
         Grid.Columns.Clear();
-        ExportButton.IsEnabled = KeepButton.IsEnabled = false;
+        AiButton.IsEnabled = ExportButton.IsEnabled = KeepButton.IsEnabled = false;
         if (!_busy) Status.Text = "";
     }
 
@@ -729,7 +731,7 @@ public partial class MainWindow : Window
                 Binding = new Binding($"[{i}]"),
             });
         Grid.ItemsSource = new RowPages(result.RowCount, _engine.GetRows);
-        ExportButton.IsEnabled = KeepButton.IsEnabled = result.Columns.Count > 0;
+        AiButton.IsEnabled = ExportButton.IsEnabled = KeepButton.IsEnabled = result.Columns.Count > 0;
         Status.Foreground = Brushes.Black;
         Status.Text = result.Columns.Count == 0
             ? $"Done · {result.Elapsed.TotalSeconds:0.00} s"
@@ -816,12 +818,45 @@ public partial class MainWindow : Window
         }
     }
 
+    // 3684B: the whole result as a file in a folder the user picks (CSV with a comma and a decimal point, or Parquet), its path on the clipboard
+    private async void OnSaveForAi(object sender, RoutedEventArgs e)
+    {
+        var folder = new OpenFolderDialog { Title = "Choose the folder for the file" };
+        if (folder.ShowDialog(this) != true) return;
+        var parquet = AiFormatBox.SelectedIndex == 1;
+        var path = Path.Combine(folder.FolderName, $"quaero-result-{DateTime.Now:yyyyMMdd-HHmmss}{(parquet ? ".parquet" : ".csv")}");
+        var text = Status.Text;
+        SetBusy(true);
+        StartActivity("Saving...");
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (parquet) _engine.ExportParquet(path);
+                else _engine.ExportCsv(path, ',', '.');
+            });
+            StopActivity();
+            Clipboard.SetText(path);
+            Status.Text = $"{text} · saved as {path}, the path is on the clipboard";
+        }
+        catch (Exception ex)
+        {
+            StopActivity();
+            ShowError(ex.Message);
+        }
+        finally
+        {
+            StopActivity();
+            SetBusy(false);
+        }
+    }
+
     private void SetBusy(bool busy)
     {
         _busy = busy;
         RunButton.IsEnabled = !busy;
         TabStrip.IsEnabled = !busy;
-        ExportButton.IsEnabled = KeepButton.IsEnabled = !busy && _engine.Result is { Columns.Count: > 0 };
+        AiButton.IsEnabled = ExportButton.IsEnabled = KeepButton.IsEnabled = !busy && _engine.Result is { Columns.Count: > 0 };
     }
 
     private void ShowError(string message)

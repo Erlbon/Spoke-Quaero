@@ -423,6 +423,10 @@ public sealed class QueryEngine : IDisposable
                 $"(FORMAT csv, HEADER, DELIMITER {Literal(separator.ToString())})");
     }
 
+    /// <summary>3684B: writes the result as Parquet, in the order shown.</summary>
+    public void ExportParquet(string path) =>
+        Execute($"COPY (SELECT * FROM {ResultTable} ORDER BY rowid) TO {Literal(path)} (FORMAT parquet)");
+
     private static bool IsFractional(string type) =>
         type is "DOUBLE" or "FLOAT" or "REAL" || type.StartsWith("DECIMAL", StringComparison.Ordinal);
 
