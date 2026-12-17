@@ -307,7 +307,21 @@ public sealed class QueryEngineTests : IDisposable
             _engine.Load(ServerRows(20_000), cancel.Token, rows => { if (rows >= 10_000) cancel.Cancel(); }, minFreeBytes: 0));
 
         Assert.Null(_engine.Result);
-        Assert.ThrowsAny<Exception>(() => _engine.Run("select * from quaero_result"));
+        Assert.ThrowsAny<Exception>(() => _engine.Run("select * from quaero_result_0"));
+    }
+
+    [Fact]
+    public void ACsvNamedLikeAKeptResultGetsAnotherNameAndOpens()
+    {
+        _engine.Load(ServerRows(2), CancellationToken.None);
+        var kept = _engine.KeepResult("result");
+
+        var source = _engine.Open(WriteCsv("result.csv", "id\n7\n"));
+        var result = _engine.Run($"select id from {source.Name}");
+
+        Assert.Equal("result", kept);
+        Assert.NotEqual(kept, source.Name);
+        Assert.Equal(1, result.RowCount);
     }
 
     [Fact]
