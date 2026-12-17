@@ -10,6 +10,8 @@
     <UseWPF>True</UseWPF>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
+    <!-- AvalonEdit's package refers to the whole desktop framework; without this the release carries Windows Forms (about 11 MB) for nothing -->
+    <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
   </PropertyGroup>
 
   <ItemGroup>
