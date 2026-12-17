@@ -31,7 +31,7 @@ public sealed class QueryEngine : IDisposable
     /// <summary>Excel's sheet holds 1,048,576 rows; one is the header.</summary>
     public const int XlsxMaxRows = 1_048_575;
 
-    private const string ResultTable = "quaero_result";
+    private readonly Dictionary<int, QueryResult?> _results = new();
     private readonly DuckDBConnection _db = new("DataSource=:memory:");
     private readonly List<CsvSource> _sources = new();
 
@@ -43,7 +43,23 @@ public sealed class QueryEngine : IDisposable
 
     public IReadOnlyList<string> KeptTables => _kept;
 
-    public QueryResult? Result { get; private set; }
+    /// <summary>3370B: each tab has its own result, kept in its own table; the slot names the tab whose result the members below use.</summary>
+    public int Slot { get; set; }
+
+    private string ResultTable => $"quaero_result_{Slot}";
+
+    public QueryResult? Result
+    {
+        get => _results.GetValueOrDefault(Slot);
+        private set => _results[Slot] = value;
+    }
+
+    /// <summary>Frees a closed tab's result.</summary>
+    public void DropResult(int slot)
+    {
+        Execute($"DROP TABLE IF EXISTS quaero_result_{slot}");
+        _results.Remove(slot);
+    }
 
     /// <summary>Opens a CSV under a short table name; a file opened before keeps its name.</summary>
     public CsvSource Open(string path)
@@ -150,7 +166,7 @@ public sealed class QueryEngine : IDisposable
     /// Runs the SQL. A query's rows go into the result table; a statement that is not a query (CREATE VIEW, SET, several
     /// statements at once) cannot be wrapped that way, so it runs as written and gives a result with no columns.
     /// </summary>
-    public QueryResult Run(string sql)
+    public QueryResult Run(string sql, CancellationToken cancel = default)
     {
         sql = sql.Trim().TrimEnd(';').TrimEnd();
         var started = DateTime.UtcNow;
@@ -158,12 +174,17 @@ public sealed class QueryEngine : IDisposable
         Execute($"DROP TABLE IF EXISTS {ResultTable}");
         try
         {
-            Execute($"CREATE TEMP TABLE {ResultTable} AS {sql}");
+            Execute($"CREATE TEMP TABLE {ResultTable} AS {sql}", cancel);
         }
-        catch (DuckDBException)
+        catch (DuckDBException) when (!cancel.IsCancellationRequested)
         {
-            Execute(sql);
+            Execute(sql, cancel);
             return Result = new QueryResult(Array.Empty<string>(), 0, DateTime.UtcNow - started);
+        }
+        catch (DuckDBException) // 3375A: stopped by the Cancel button
+        {
+            Execute($"DROP TABLE IF EXISTS {ResultTable}");
+            throw new OperationCanceledException(cancel);
         }
 
         var columns = new List<string>();
@@ -485,11 +506,23 @@ public sealed class QueryEngine : IDisposable
 
     private static string Literal(string text) => "'" + text.Replace("'", "''") + "'";
 
-    private void Execute(string sql)
+    private void Execute(string sql, CancellationToken cancel = default)
     {
         using var cmd = _db.CreateCommand();
         cmd.CommandText = sql;
+        using var registration = cancel.Register(cmd.Cancel);
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>3373A: the columns of an opened file, sheet or kept result, with DuckDB's type names.</summary>
+    public IReadOnlyList<(string Name, string Type)> ColumnsOf(string table)
+    {
+        var columns = new List<(string, string)>();
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = $"DESCRIBE {Quote(table)}";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) columns.Add((reader.GetString(0), reader.GetString(1)));
+        return columns;
     }
 
     private object? Scalar(string sql)

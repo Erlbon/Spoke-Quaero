@@ -172,6 +172,20 @@ public sealed record ServerConnection(
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    /// <summary>3373A: a table's columns with their type names, in table order, from the driver's own column list.</summary>
+    public static IReadOnlyList<(string Name, string Type)> Columns(DbConnection connection, string table)
+    {
+        var dot = table.IndexOf('.');
+        var schema = dot < 0 ? null : table[..dot];
+        var name = dot < 0 ? table : table[(dot + 1)..];
+        var columns = connection.GetSchema("Columns", new[] { null, schema, name, null });
+        var typeColumn = columns.Columns.Contains("TYPE_NAME") ? "TYPE_NAME" : "DATA_TYPE";
+        return columns.Rows.Cast<DataRow>()
+            .OrderBy(r => Convert.ToInt32(r["ORDINAL_POSITION"]))
+            .Select(r => ((string)r["COLUMN_NAME"], Convert.ToString(r[typeColumn]) ?? ""))
+            .ToList();
+    }
 }
 
 /// <summary>

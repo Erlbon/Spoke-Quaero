@@ -46,7 +46,7 @@ public sealed class XlsxTests : IDisposable
             book.Worksheets.Add("Empty");
         });
 
-        var sources = _engine.OpenFile(path);
+        var sources = _engine.OpenFile(path, 0);
         var result = _engine.Run("select \"group\", name, amount from Sales_2026_Q1 order by name");
 
         Assert.Equal(new[] { "Sales_2026_Q1", "Sales_2026_Other" }, sources.Select(s => s.Name));
@@ -69,7 +69,7 @@ public sealed class XlsxTests : IDisposable
             s.Cell(3, 1).Value = 2; s.Cell(3, 2).Value = new DateTime(2026, 12, 18); s.Cell(3, 3).Value = "tre";
         });
 
-        _engine.OpenFile(path);
+        _engine.OpenFile(path, 0);
         _engine.Run("select n + 1 as n1, year(day) as y, mixed from t_S order by n");
 
         Assert.Equal(new object?[] { 2L, 2026L, "3" }, _engine.GetRows(0, 1)[0]);
@@ -84,8 +84,8 @@ public sealed class XlsxTests : IDisposable
         File.WriteAllText(old, "x");
         var fine = Workbook("fine.xlsx", book => book.Worksheets.Add("S").Cell(1, 1).Value = "a");
 
-        Assert.Contains("not a readable .xlsx", Assert.Throws<InvalidOperationException>(() => _engine.OpenFile(broken)).Message);
-        Assert.Contains("save it as .xlsx", Assert.Throws<InvalidOperationException>(() => _engine.OpenFile(old)).Message);
+        Assert.Contains("not a readable .xlsx", Assert.Throws<InvalidOperationException>(() => _engine.OpenFile(broken, 0)).Message);
+        Assert.Contains("save it as .xlsx", Assert.Throws<InvalidOperationException>(() => _engine.OpenFile(old, 0)).Message);
         Assert.Contains("free memory", Assert.Throws<InvalidOperationException>(() => _engine.OpenFile(fine, long.MaxValue / 2)).Message);
         Assert.Empty(_engine.Sources);
     }
@@ -104,7 +104,7 @@ public sealed class XlsxTests : IDisposable
 
         using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
         {
-            _engine.OpenFile(path);
+            _engine.OpenFile(path, 0);
         }
         _engine.OpenFile(csv);
         _engine.Run("select name, total from people_S join orders on id = person");

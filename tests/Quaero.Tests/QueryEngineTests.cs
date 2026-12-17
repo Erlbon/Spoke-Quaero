@@ -47,6 +47,48 @@ public sealed class QueryEngineTests : IDisposable
     }
 
     [Fact]
+    public void EachTabKeepsItsOwnResultUntilItIsDropped()
+    {
+        _engine.Slot = 0;
+        _engine.Run("select 1 as a");
+        _engine.Slot = 1;
+        _engine.Run("select 'x' as b union all select 'y'");
+
+        Assert.Equal(2, _engine.Result!.RowCount);
+        _engine.Slot = 0;
+        Assert.Equal(new[] { "a" }, _engine.Result!.Columns);
+        Assert.Equal(1, Convert.ToInt32(_engine.GetRows(0, 5)[0][0]));
+
+        _engine.DropResult(0);
+        Assert.Null(_engine.Result);
+        _engine.Slot = 1;
+        Assert.Equal(2, _engine.GetRows(0, 5).Length);
+    }
+
+    [Fact]
+    public void ALongQueryOnTheFilesCanBeCancelledAndKeepsNoResult()
+    {
+        using var cancel = new CancellationTokenSource();
+        cancel.CancelAfter(500);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            _engine.Run("select count(*) from range(100000000000) a, range(1000) b", cancel.Token));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"stopped after {watch.Elapsed}");
+        Assert.Null(_engine.Result);
+        Assert.Equal(1, _engine.Run("select 1").RowCount);
+    }
+
+    [Fact]
+    public void AFilesColumnsAreListedWithTheirTypes()
+    {
+        _engine.Open(WriteCsv("t.csv", "id,name\n1,Ann\n"));
+
+        Assert.Equal(new[] { ("id", "BIGINT"), ("name", "VARCHAR") }, _engine.ColumnsOf("t"));
+    }
+
+    [Fact]
     public void ExcelsWindowsCodePageCsvOpensWithItsLetters()
     {
         var path = Path.Combine(_dir, "kunder.csv");
