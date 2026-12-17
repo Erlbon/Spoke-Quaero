@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 namespace Quaero;
 
 /// <summary>
-/// 3333A: the saved connections in a small file, everything but the password; the password in Windows' Credential
+/// 3343A: the saved connections in a small file, everything but the password; the password in Windows' Credential
 /// Manager, never in the file (3z). The PWD part of an ODBC connection text is moved there too.
 /// </summary>
 public sealed class ConnectionStore
