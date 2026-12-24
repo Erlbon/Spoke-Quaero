@@ -16,6 +16,13 @@ You need Windows 10 or 11, 64-bit, and the .NET 10 SDK. DuckDB's native `duckdb.
 
 `pack.ps1` makes the zip of a release.
 
+## Make a release
+
+1. Set the version in `Directory.Build.props`.
+2. Write the release notes in `docs/release-notes/<version>.md`.
+3. Open a pull request. GitHub tests, packs and starts the program on Windows.
+4. Merge it. GitHub does the same again and then publishes the release. If a test fails, it publishes nothing.
+
 ## The parts
 
 | Part | How it works |
