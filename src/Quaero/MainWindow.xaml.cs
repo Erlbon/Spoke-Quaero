@@ -567,7 +567,7 @@ public partial class MainWindow : Window
             var remove = new MenuItem { Header = "Remove" };
             remove.Click += (_, _) =>
             {
-                var sure = MessageBox.Show(this, $"Remove the connection {server.Name} and its saved password?", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                var sure = MessageBox.Show(this, $"Remove the connection {server.Name} and its saved password from this PC? You cannot get them back. The database does not change.", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (sure != MessageBoxResult.Yes) return;
                 _store.Remove(server.Name);
                 ReloadServers();

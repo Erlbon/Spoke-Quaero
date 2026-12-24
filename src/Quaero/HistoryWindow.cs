@@ -51,7 +51,7 @@ public sealed class HistoryWindow : Window
         list.MouseDoubleClick += (_, _) => Choose();
         clearButton.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Clear the whole history?", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Clear the whole history? The saved SQL of every run is deleted from this PC, and you cannot get it back. Open tabs and .sql files stay.", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             clear();
             list.ItemsSource = null;
         };
