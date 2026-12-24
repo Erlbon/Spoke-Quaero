@@ -17,13 +17,14 @@ public enum ServerKind { SqlServer, OdbcDriver, OdbcText, Snowflake, Databricks 
 /// (3z, 3353A), and the connection text of an ODBC connection is saved without its PWD part. For Snowflake, Server is
 /// the account and Database/Schema/Warehouse/Role are optional; for Databricks, Server is the host, Database the catalog,
 /// and the password is the access token (3362A). BrowserSignIn is 3363A's "your browser" for those two, and 3369B's Microsoft
-/// Entra ID sign-in in the browser for the SQL Server kind (Azure SQL), which the driver itself carries out.
+/// Entra ID sign-in in the browser for the SQL Server kind (Azure SQL), which the driver itself carries out. SecretsInText says
+/// that the saved "password" of an ODBC text is a piece of that text ("Token={x}"), with other secrets than a single password.
 /// </summary>
 public sealed record ServerConnection(
     string Name, ServerKind Kind, string Server = "", string Database = "", string Driver = "", string Text = "",
     bool WindowsSignIn = true, string User = "", bool TrustCertificate = false, bool AllowChanges = false,
     string Schema = "", string Warehouse = "", string Role = "", string HttpPath = "", bool BrowserSignIn = false,
-    bool CliSignIn = false)
+    bool CliSignIn = false, bool SecretsInText = false)
 {
     private const string DefaultSqlServerDriver = "ODBC Driver 18 for SQL Server";
     private const string DefaultSnowflakeDriver = "Snowflake ODBC";
@@ -53,7 +54,7 @@ public sealed record ServerConnection(
         ServerKind.OdbcDriver => Odbc(Driver, password),
         ServerKind.Snowflake => Snowflake(password),
         ServerKind.Databricks => Databricks(password),
-        _ => password == null ? Text : $"{Text.TrimEnd().TrimEnd(';')};Pwd={Braced(password)}",
+        _ => password == null ? Text : SecretsInText ? $"{Text.TrimEnd().TrimEnd(';')};{password}" : $"{Text.TrimEnd().TrimEnd(';')};Pwd={Braced(password)}",
     };
 
     // 3369C: an entry of the Snowflake CLI's connections.toml, read each time; its own settings, secrets included, go only into this text
@@ -213,6 +214,8 @@ public static class ReadOnlyGuard
     {
         "insert", "update", "delete", "merge", "into", "drop", "alter", "create", "truncate", "exec", "execute", "grant",
         "revoke", "call",
+        // SQL Server needs no semicolon between two statements, so these can follow a select too
+        "dbcc", "deny", "restore", "shutdown", "kill", "reconfigure", "writetext", "updatetext",
     };
 
     public static bool IsReadOnly(string sql)

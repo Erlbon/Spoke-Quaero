@@ -12,6 +12,7 @@ namespace Quaero;
 public partial class ConnectionDialog : Window
 {
     private readonly string? _savedPassword;
+    private readonly bool _savedSecretsInText;
     private readonly IReadOnlyCollection<string> _usedNames;
 
     public ServerConnection? Connection { get; private set; }
@@ -25,6 +26,7 @@ public partial class ConnectionDialog : Window
         InitializeComponent();
         _usedNames = usedNames;
         _savedPassword = savedPassword;
+        _savedSecretsInText = existing?.SecretsInText == true;
         KindBox.ItemsSource = new[] { "SQL Server", "ODBC driver", "ODBC connection text", "Snowflake", "Databricks" };
         DriverBox.ItemsSource = ServerConnection.InstalledDrivers();
         if (existing == null)
@@ -145,10 +147,13 @@ public partial class ConnectionDialog : Window
             NameBox.Text.Trim(), kind, ServerBox.Text.Trim(), DatabaseBox.Text.Trim(),
             DriverBox.Text.Trim(), TextBox.Text.Trim(), !IsMaker(kind) && !browser && !secret, UserBox.Text.Trim(),
             TrustBox.IsChecked == true, ChangesBox.IsChecked == true,
-            SchemaBox.Text.Trim(), WarehouseBox.Text.Trim(), RoleBox.Text.Trim(), HttpPathBox.Text.Trim(), browser, cli);
+            SchemaBox.Text.Trim(), WarehouseBox.Text.Trim(), RoleBox.Text.Trim(), HttpPathBox.Text.Trim(), browser, cli,
+            kind == ServerKind.OdbcText && _savedSecretsInText);
     }
 
-    private string? EffectivePassword => Password.Length > 0 ? Password : _savedPassword;
+    // secrets that are a piece of a connection text mean nothing to another kind of connection
+    private string? EffectivePassword => Password.Length > 0 ? Password
+        : _savedSecretsInText && KindBox.SelectedIndex != (int)ServerKind.OdbcText ? null : _savedPassword;
 
     private async void OnTest(object sender, RoutedEventArgs e)
     {

@@ -5,13 +5,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace Quaero;
 
 /// <summary>
 /// 3353A: the saved connections in a small file, everything but the password; the password in Windows' Credential
-/// Manager, never in the file (3z). The PWD part of an ODBC connection text is moved there too.
+/// Manager, never in the file (3z). The secrets in an ODBC connection text are moved there too.
 /// </summary>
 public sealed class ConnectionStore
 {
@@ -73,22 +72,31 @@ public sealed class ConnectionStore
     {
         if (isNew && Load().Any(c => c.Name.Equals(connection.Name, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException($"There is already a connection named {connection.Name}.");
-        if (connection.Kind == ServerKind.OdbcText)
+        var old = isNew ? null : Load().FirstOrDefault(c => c.Name.Equals(connection.Name, StringComparison.OrdinalIgnoreCase));
+        var (text, secrets) = connection.Kind == ServerKind.OdbcText ? TextSecrets.Split(connection.Text) : (connection.Text, Array.Empty<string>());
+        if (secrets.Count > 0)
         {
-            var pwd = Regex.Match(connection.Text, @"(?i)(?<=^|;)\s*(?:pwd|password)\s*=\s*(\{(?:[^}]|\}\})*\}|[^;]*);?");
-            if (pwd.Success)
-            {
-                password = pwd.Groups[1].Value.StartsWith('{') ? pwd.Groups[1].Value[1..^1].Replace("}}", "}") : pwd.Groups[1].Value;
-                connection = connection with { Text = connection.Text.Remove(pwd.Index, pwd.Length).Trim().Trim(';') };
-            }
+            // an older Quaero kept a token in the text and only the password apart: that password still belongs to it
+            if (old is { Kind: ServerKind.OdbcText, SecretsInText: false } && TextSecrets.Split(old.Text).Secrets.Count > 0
+                && TextSecrets.OnlyPassword(secrets) == null && !secrets.Any(IsPassword) && Password(old.Name) is { Length: > 0 } saved)
+                secrets = secrets.Append("Pwd={" + saved.Replace("}", "}}") + "}").ToList();
+            password = TextSecrets.OnlyPassword(secrets) ?? string.Join(";", secrets);
+            connection = connection with { Text = text, SecretsInText = TextSecrets.OnlyPassword(secrets) == null };
         }
-        if (isNew) CredentialManager.Delete(Target(connection.Name));
+        else
+        {
+            connection = connection with { SecretsInText = connection.Kind == ServerKind.OdbcText && old?.SecretsInText == true };
+        }
+        if (isNew || (old?.SecretsInText == true && !connection.SecretsInText)) CredentialManager.Delete(Target(connection.Name));
+        // first the secret, then the file: if Windows refuses the secret, the connection stays as it was
+        if (!string.IsNullOrEmpty(password)) CredentialManager.Write(Target(connection.Name), password);
         var all = Load().Where(c => !c.Name.Equals(connection.Name, StringComparison.OrdinalIgnoreCase)).ToList();
         all.Add(connection);
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         Write(all.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase));
-        if (!string.IsNullOrEmpty(password)) CredentialManager.Write(Target(connection.Name), password);
     }
+
+    private static bool IsPassword(string secret) => TextSecrets.OnlyPassword(new[] { secret }) != null;
 
     public void Remove(string name)
     {
