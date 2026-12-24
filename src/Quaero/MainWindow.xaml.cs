@@ -280,9 +280,11 @@ public partial class MainWindow : Window
 
     private void CloseTab(QueryTab tab)
     {
-        if (tab.Dirty)
+        var neverSaved = tab.File == null && !string.IsNullOrWhiteSpace(tab.Sql);
+        if (tab.Dirty || neverSaved)
         {
-            var answer = MessageBox.Show(this, $"Save the changes to {tab.Title}?", "Quaero", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            var question = neverSaved ? $"Save the SQL of {tab.Title}? It is not in a file yet." : $"Save the changes to {tab.Title}?";
+            var answer = MessageBox.Show(this, question, "Quaero", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !SaveTab(tab))) return;
         }
         var index = _tabs.IndexOf(tab);
@@ -590,11 +592,12 @@ public partial class MainWindow : Window
 
     private void EditConnection(ServerConnection? existing)
     {
-        var dialog = new ConnectionDialog(existing, existing == null ? null : _store.Password(existing.Name)) { Owner = this };
+        var dialog = new ConnectionDialog(existing, existing == null ? null : _store.Password(existing.Name),
+            existing == null ? _store.Load().Select(c => c.Name).ToList() : Array.Empty<string>()) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Connection == null) return;
         try
         {
-            _store.Save(dialog.Connection, dialog.Password);
+            _store.Save(dialog.Connection, dialog.Password, isNew: existing == null);
         }
         catch (Exception ex)
         {

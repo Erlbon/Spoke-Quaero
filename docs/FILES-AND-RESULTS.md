@@ -86,9 +86,8 @@ back. The results do not.
 **Open...** also takes `.sql` files. A dot before the name shows that you changed the SQL. **Save SQL...** writes the tab to
 its file, and asks for a name the first time.
 
-> [!WARNING]
-> Save the SQL before you close a tab that has no file. Quaero closes such a tab without a question, and its SQL is gone. If
-> you ran the SQL before, you can find it in **History...**.
+If you close a tab with SQL that is not saved, Quaero asks if you want to save it. If you answer **No**, the SQL is gone.
+If you ran it before, you can find it in **History...**.
 
 > [!WARNING]
 > To keep the old version of a `.sql` file, copy it first. **Save SQL...** writes over the file of the tab without a question,

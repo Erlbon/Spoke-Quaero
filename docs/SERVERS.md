@@ -27,9 +27,7 @@ For Snowflake and Databricks, **Get the driver...** in the connection window ope
 5. Press **Test**.
 6. Press **Save**.
 
-> [!WARNING]
-> Use a new name for each new connection. If the name is in use, Quaero replaces that connection and does not ask. If you leave
-> the password empty, the old password stays and goes to the new server. To correct it, make both connections again.
+Each connection needs a name of its own. To change a connection, right-click it and choose **Edit...**.
 
 | Kind | What you fill in | How you can sign in |
 |---|---|---|

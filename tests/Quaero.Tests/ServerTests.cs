@@ -87,6 +87,24 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public void ANewConnectionNeverReplacesAnotherOneOrTakesItsPassword()
+    {
+        var path = Path.Combine(_dir, "connections.json");
+        var store = new ConnectionStore(path);
+        store.Save(new ServerConnection(_target, ServerKind.SqlServer, "old", WindowsSignIn: false, User: "me"), "s3cret", isNew: true);
+        var other = new ServerConnection(_target.ToUpperInvariant(), ServerKind.SqlServer, "new", WindowsSignIn: false, User: "me");
+
+        Assert.Throws<InvalidOperationException>(() => store.Save(other, "", isNew: true));
+        Assert.Equal("old", store.Load().Single().Server);
+        Assert.Equal("s3cret", store.Password(_target));
+
+        // the list was lost (a damaged file is set aside), but the old password is still in the Credential Manager
+        File.Delete(path);
+        store.Save(other, "", isNew: true);
+        Assert.Null(store.Password(_target));
+    }
+
+    [Fact]
     public void SqlServerUsesTheNewestMicrosoftOdbcDriverAndSetsReadOnlyIntentUnlessChangesAreAllowed()
     {
         var driver = ServerConnection.SqlServerDriver(new[] { "SQL Server", "ODBC Driver 17 for SQL Server", "ODBC Driver 18 for SQL Server", "Other ODBC Driver 19 for SQL Server" });
