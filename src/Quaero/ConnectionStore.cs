@@ -65,9 +65,14 @@ public sealed class ConnectionStore
         File.Move(temp, _path, overwrite: true);
     }
 
-    /// <summary>Adds or replaces the connection of that name. An empty password keeps the one already saved.</summary>
-    public void Save(ServerConnection connection, string? password)
+    /// <summary>
+    /// Adds or replaces the connection of that name. An empty password keeps the one already saved, but a new connection
+    /// never takes over a name in use or a password left under its name: that password belongs to another server.
+    /// </summary>
+    public void Save(ServerConnection connection, string? password, bool isNew = false)
     {
+        if (isNew && Load().Any(c => c.Name.Equals(connection.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"There is already a connection named {connection.Name}.");
         if (connection.Kind == ServerKind.OdbcText)
         {
             var pwd = Regex.Match(connection.Text, @"(?i)(?<=^|;)\s*(?:pwd|password)\s*=\s*(\{(?:[^}]|\}\})*\}|[^;]*);?");
@@ -77,6 +82,7 @@ public sealed class ConnectionStore
                 connection = connection with { Text = connection.Text.Remove(pwd.Index, pwd.Length).Trim().Trim(';') };
             }
         }
+        if (isNew) CredentialManager.Delete(Target(connection.Name));
         var all = Load().Where(c => !c.Name.Equals(connection.Name, StringComparison.OrdinalIgnoreCase)).ToList();
         all.Add(connection);
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);

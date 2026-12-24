@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,15 +12,18 @@ namespace Quaero;
 public partial class ConnectionDialog : Window
 {
     private readonly string? _savedPassword;
+    private readonly IReadOnlyCollection<string> _usedNames;
 
     public ServerConnection? Connection { get; private set; }
 
     /// <summary>What was typed in the password box; empty keeps the password already saved.</summary>
     public string Password => PasswordBox.Password;
 
-    public ConnectionDialog(ServerConnection? existing, string? savedPassword)
+    /// <param name="usedNames">The names a new connection cannot have.</param>
+    public ConnectionDialog(ServerConnection? existing, string? savedPassword, IReadOnlyCollection<string> usedNames)
     {
         InitializeComponent();
+        _usedNames = usedNames;
         _savedPassword = savedPassword;
         KindBox.ItemsSource = new[] { "SQL Server", "ODBC driver", "ODBC connection text", "Snowflake", "Databricks" };
         DriverBox.ItemsSource = ServerConnection.InstalledDrivers();
@@ -181,6 +186,11 @@ public partial class ConnectionDialog : Window
         if (missing != null)
         {
             Show($"Give {missing}.", true);
+            return;
+        }
+        if (_usedNames.Contains(connection.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            Show($"There is already a connection named {connection.Name}. Give another name.", true);
             return;
         }
         Connection = connection;
