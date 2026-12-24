@@ -27,6 +27,9 @@ public sealed class ServerTests : IDisposable
     [InlineData("select * into copy from orders", false)]
     [InlineData("with x as (select 1 a) delete from t", false)]
     [InlineData("exec sp_who", false)]
+    [InlineData("select 1 dbcc shrinkdatabase (sales)", false)]
+    [InlineData("select 1 shutdown", false)]
+    [InlineData("select [kill], 'restore' from t", true)]
     [InlineData("", false)]
     public void ReadOnlyGuardLetsOnlyASingleSelectThrough(string sql, bool allowed) =>
         Assert.Equal(allowed, ReadOnlyGuard.IsReadOnly(sql));
@@ -43,6 +46,50 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("hunter2", store.Password(_target));
         Assert.Equal("Driver={X};Server=s;Uid=me;Database=d", store.Load().Single().Text);
         Assert.Equal("Driver={X};Server=s;Uid=me;Database=d;Pwd={hunter2}", store.Load().Single().ConnectionString(store.Password(_target)));
+    }
+
+    [Theory]
+    [InlineData("Driver={X};Server=s;Uid=me", "Driver={X};Server=s;Uid=me", "")]
+    [InlineData("Driver={X};Token={a;b}}c};Server=s;", "Driver={X};Server=s", "Token={a;b}}c}")]
+    [InlineData("Host=h; Auth_AccessToken = x ;Pwd=p;EnableTokenCache=0", "Host=h;EnableTokenCache=0", "Auth_AccessToken = x|Pwd=p")]
+    [InlineData("Opt={a;Token=b};Server=s;Token=", "Opt={a;Token=b};Server=s;Token=", "")]
+    public void TheSecretsOfAConnectionTextAreFoundByTheirName(string text, string rest, string secrets)
+    {
+        var split = TextSecrets.Split(text);
+
+        Assert.Equal(rest, split.Text);
+        Assert.Equal(secrets, string.Join("|", split.Secrets));
+    }
+
+    [Fact]
+    public void ATokenInAnOdbcConnectionTextNeverReachesTheFileAndSurvivesAnEdit()
+    {
+        var path = Path.Combine(_dir, "connections.json");
+        var store = new ConnectionStore(path);
+
+        store.Save(new ServerConnection(_target, ServerKind.OdbcText, Text: "Driver={X};Token=t0k3n;Server=s;Pwd=hunter2"), null, isNew: true);
+        store.Save(store.Load().Single() with { AllowChanges = true }, "");
+
+        Assert.DoesNotContain("t0k3n", File.ReadAllText(path));
+        Assert.DoesNotContain("hunter2", File.ReadAllText(path));
+        Assert.Equal("Driver={X};Server=s;Token=t0k3n;Pwd=hunter2", store.Load().Single().ConnectionString(store.Password(_target)));
+
+        store.Save(new ServerConnection(_target, ServerKind.SqlServer, "srv"), "");
+        Assert.Null(store.Password(_target));
+    }
+
+    [Fact]
+    public void ATokenThatAnOlderQuaeroKeptInTheFileMovesOutAndThePasswordStays()
+    {
+        var path = Path.Combine(_dir, "connections.json");
+        var store = new ConnectionStore(path);
+        store.Save(new ServerConnection(_target, ServerKind.OdbcText, Text: "Server=s"), "hunter2");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("Server=s", "Server=s;Token=t0k3n"));
+
+        store.Save(store.Load().Single(), "");
+
+        Assert.DoesNotContain("t0k3n", File.ReadAllText(path));
+        Assert.Equal("Server=s;Token=t0k3n;Pwd={hunter2}", store.Load().Single().ConnectionString(store.Password(_target)));
     }
 
     [Fact]

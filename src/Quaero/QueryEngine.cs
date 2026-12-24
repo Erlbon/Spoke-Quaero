@@ -215,7 +215,25 @@ public sealed class QueryEngine : IDisposable
         cmd.CommandTimeout = 0;
         using var registration = cancel.Register(cmd.Cancel);
         using var reader = cmd.ExecuteReader();
-        return Load(reader, cancel, progress);
+        var result = Load(reader, cancel, progress);
+        Finish(reader, cancel);
+        return result;
+    }
+
+    /// <summary>
+    /// Lets the server run the statements after the first answer to their end. Their rows are not kept, but an error in one of
+    /// them shows up only here.
+    /// </summary>
+    public static void Finish(DbDataReader reader, CancellationToken cancel)
+    {
+        try
+        {
+            while (reader.NextResult()) cancel.ThrowIfCancellationRequested();
+        }
+        catch (DbException ex) when (!cancel.IsCancellationRequested)
+        {
+            throw new InvalidOperationException($"A later statement failed: {ex.Message} The statements before it can be done already.", ex);
+        }
     }
 
     /// <summary>Copies a reader's rows into the result table; stops, and keeps nothing, on cancel or when the PC has less than <paramref name="minFreeBytes"/> of free memory left (3355C).</summary>

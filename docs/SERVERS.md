@@ -89,7 +89,8 @@ To work more safely:
 
 1. Run a `select` with the same `where` first, and look at the rows.
 2. Select no part of the SQL, or make sure that you selected all of it.
-3. Run one statement at a time. If you run more, Quaero can miss the error of a later one.
+3. Run one statement at a time. If you run more, Quaero shows only the first answer. If a later statement fails, Quaero shows its
+   error and no rows, but the statements before it can be done already.
 4. If your server has transactions, write the start and the end in the same run. Quaero closes the connection after each run.
 5. Remove the tick at **Allow changes** when you are ready.
 
@@ -97,11 +98,13 @@ To work more safely:
 
 - Passwords and tokens are in the Credential Manager of Windows, under the name `Spoke-Quaero/<connection>`.
 - The other settings are in `connections.json` in the folder `%APPDATA%\Spoke-Quaero`. This file is not encrypted.
-- In an ODBC connection text, Quaero moves the value of `Pwd=` or `Password=` to the Credential Manager.
+- In an ODBC connection text, Quaero moves the secrets to the Credential Manager. These are the settings with a name that ends in
+  `Pwd`, `Password`, `Passphrase`, `Passcode`, `Secret`, `Token` or `ApiKey`. To change one, type all the secrets of that text again.
 
 > [!WARNING]
-> In an ODBC connection text, use only `Pwd=` or `Password=` for a secret. Another secret, such as `Token=`, stays in
-> `connections.json` as you typed it. If it occurs, remove the connection and make the secret invalid at the server.
+> A secret under another name stays in `connections.json` as you typed it. Quaero 0.1.6 and older kept a token there too. To
+> move that token, right-click the server, choose **Edit...** and save. Then make a new token at the server, because the old one
+> was in a file that is not encrypted.
 
 Quaero does not remember a sign-in in the browser. It also asks the Databricks driver not to keep one. The Snowflake driver
 can keep its own sign-in.
