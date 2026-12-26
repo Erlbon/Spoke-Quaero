@@ -17,6 +17,8 @@ Without Roda:
 3. Extract the zip to a folder of its own. There is no setup program.
 4. Open `Quaero.exe` in that folder.
 
+The smaller file, `Spoke-Quaero-<version>-win-x64-net10.zip`, is for Roda, which has .NET 10 for it.
+
 ## What it can do
 
 - **Files:** open CSV, TSV, TXT and Excel files (`.xlsx`, `.xlsm`). Your SQL can join them with each other.

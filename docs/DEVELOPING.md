@@ -3,7 +3,7 @@
 Back to the [README](../README.md).
 
 Quaero is a program of its own: it runs with or without Roda. Roda gets it from the release of this repository
-(`Spoke-Quaero-<version>-win-x64.zip`). The decisions behind it are in Roda's `docs/ROADMAP.md`, section 3az.
+(`Spoke-Quaero-<version>-win-x64-net10.zip`, or the full zip if it cannot get .NET). The decisions behind it are in Roda's `docs/ROADMAP.md`, section 3az.
 
 ## Build and test
 
@@ -14,7 +14,7 @@ dotnet test  Spoke-Quaero.slnx -p:Platform=x64
 
 You need Windows 10 or 11, 64-bit, and the .NET 10 SDK. DuckDB's native `duckdb.dll` alone is about 59 MB.
 
-`pack.ps1` makes the zip of a release.
+`pack.ps1` makes the two zips of a release: one with .NET in it, and a small one that runs on the .NET that Roda's Spokes share.
 
 ## Make a release
 
