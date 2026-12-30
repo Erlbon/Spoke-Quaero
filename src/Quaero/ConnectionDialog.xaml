@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Connection" Width="460" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="#E4E6EA" Foreground="#1D2330"
-        xmlns:local="clr-namespace:Quaero" FontFamily="{DynamicResource TextFont}" FontSize="13">
+        xmlns:deco="clr-namespace:Roda.Common" FontFamily="{DynamicResource TextFont}" FontSize="13">
     <!-- 3352A: one form; the Kind box decides which fields show. Colours and shapes from Roda's Metal Light theme and design rules (Theme.xaml). -->
     <Window.Resources>
         <ResourceDictionary>
@@ -31,7 +31,7 @@
         </Style>
         </ResourceDictionary>
     </Window.Resources>
-    <local:CutBorder Background="#F4F5F7" BorderBrush="#C3C7CD" BorderThickness="1" CornerRadius="6" Margin="8" Padding="12">
+    <deco:DecoBorder Background="#F4F5F7" BorderBrush="#C3C7CD" BorderThickness="1" CornerRadius="6" Margin="8" Padding="12">
         <StackPanel>
             <StackPanel Style="{StaticResource DoubleRule}" Margin="0,0,0,8"><Border /><Border Margin="0,1,0,0" /></StackPanel>
             <StackPanel Style="{StaticResource FieldRow}">
@@ -98,5 +98,5 @@
             </StackPanel>
             <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
-    </local:CutBorder>
+    </deco:DecoBorder>
 </Window>
