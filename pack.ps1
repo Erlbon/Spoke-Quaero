@@ -15,7 +15,7 @@ foreach ($withDotNet in $true, $false) {
     if ($LASTEXITCODE -ne 0) { throw "Publishing Quaero failed." }
 
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, README.md, part.json $dir -Force
-    foreach ($need in 'Quaero.exe', 'duckdb.dll', 'part.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'Jost-OFL.txt') {
+    foreach ($need in 'Quaero.exe', 'duckdb.dll', 'part.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'Fonts\Jost-OFL.txt') {
         if (-not (Test-Path (Join-Path $dir $need))) { throw "$need is missing from the release folder." }
     }
 

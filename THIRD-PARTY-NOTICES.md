@@ -42,10 +42,14 @@ The licence text is the same as Spoke-Quaero's own, in `LICENSE`.
 | Apache.Arrow and Apache.Arrow.Scalars (used by DuckDB.NET) | 23.0.0 | Copyright 2016-2025 The Apache Software Foundation |
 | SixLabors.Fonts (used by ClosedXML) | 1.0.0 | Six Labors and contributors |
 
-## Under the SIL Open Font License 1.1
+## Jost, Atkinson Hyperlegible Next, Atkinson Hyperlegible Mono (SIL Open Font License 1.1)
 
-| Font | Copyright |
-|---|---|
-| Jost (`Fonts/Jost-Regular.ttf` and `Jost-SemiBold.ttf`, built into `Quaero.exe`) | Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type) |
+Roda's typefaces, in `Roda-Look/Fonts` (the submodule Roda-Look) and built into the program. Their licences' full texts are the
+`*-OFL.txt` files there and in the `Fonts` folder beside the program. The fonts are not changed and are not sold on their own.
 
-The licence text is in `Jost-OFL.txt`, which ships beside `Quaero.exe`. The font is taken from Roda, which ships the same files.
+- Jost: https://github.com/indestructible-type/Jost, version 3.710 (Light, Regular, Medium, SemiBold, Bold, Italic). Copyright 2020
+  The Jost Project Authors.
+- Atkinson Hyperlegible Next: https://github.com/googlefonts/atkinson-hyperlegible-next, version 2.001 (Regular, Medium, SemiBold,
+  Bold, Italic), made by the Braille Institute of America. Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors.
+- Atkinson Hyperlegible Mono: https://github.com/googlefonts/atkinson-hyperlegible-next-mono (Regular, Bold, Italic, Bold Italic),
+  made by the Braille Institute of America. Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors.
