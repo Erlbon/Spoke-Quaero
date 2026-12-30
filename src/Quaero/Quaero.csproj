@@ -32,4 +32,6 @@
     <PackageReference Include="System.Data.Odbc" Version="11.0.1" />
   </ItemGroup>
 
+  <Import Project="..\..\Roda-Look\Roda-Look.props" />
+
 </Project>

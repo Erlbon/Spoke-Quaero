@@ -8,6 +8,7 @@ Quaero is a program of its own: it runs with or without Roda. Roda gets it from 
 ## Build and test
 
 ```powershell
+git submodule update --init   # Roda-Look, the box Roda and its Spokes share
 dotnet build Spoke-Quaero.slnx -p:Platform=x64
 dotnet test  Spoke-Quaero.slnx -p:Platform=x64
 ```
