@@ -30,7 +30,7 @@ public partial class MainWindow : Window
     private static readonly (char Char, string Label)[] Separators =
         { (';', "; semicolon"), (',', ", comma"), ('\t', "Tab"), ('|', "| bar") };
 
-    private const string LoadingMarker = "Loading...";
+    private static readonly string LoadingMarker = RodaLanguage.Text("Loading...");
     private const string FilesTarget = "Files and kept results";
 
     /// <summary>A table or view in a tree: of a server, or (Server null) an opened file, sheet or kept result.</summary>
@@ -138,7 +138,7 @@ public partial class MainWindow : Window
 
     private QueryTab NewTab(string sql = "", string? file = null, string? title = null)
     {
-        var tab = new QueryTab(_nextTab++, title ?? $"Query {_nextTab}", sql, TargetBox.SelectedItem as string ?? FilesTarget, file);
+        var tab = new QueryTab(_nextTab++, title ?? RodaLanguage.Text($"Query {_nextTab}"), sql, TargetBox.SelectedItem as string ?? FilesTarget, file);
         _tabs.Add(tab);
         TabStrip.SelectedItem = tab;
         return tab;
@@ -225,6 +225,7 @@ public partial class MainWindow : Window
         if (offers.Count == 0) return;
         var window = new CompletionWindow(area) { StartOffset = start };
         foreach (var offer in offers) window.CompletionList.CompletionData.Add(offer);
+        RodaLanguage.SetKeep(window, true);   // names and SQL words; an entry translates its own kind
         window.CompletionList.SelectItem(prefix);
         _completion = window;
         window.Closed += (_, _) => _completion = null;
@@ -307,7 +308,7 @@ public partial class MainWindow : Window
         var path = tab.File;
         if (path == null)
         {
-            var dialog = new SaveFileDialog { Filter = "SQL file (*.sql)|*.sql", FileName = tab.Title + ".sql", DefaultExt = ".sql" };
+            var dialog = new SaveFileDialog { Filter = RodaLanguage.Text("SQL file (*.sql)") + "|*.sql", FileName = tab.Title + ".sql", DefaultExt = ".sql" };
             if (dialog.ShowDialog(this) != true) return false;
             path = dialog.FileName;
         }
@@ -357,7 +358,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "CSV, Excel and SQL files (*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.sql)|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.sql|All files (*.*)|*.*",
+            Filter = RodaLanguage.Text("CSV, Excel and SQL files (*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.sql)") + "|*.csv;*.tsv;*.txt;*.xlsx;*.xlsm;*.sql|" + RodaLanguage.Text("All files (*.*)") + "|*.*",
             Multiselect = true,
         };
         if (dialog.ShowDialog(this) == true) _ = OpenFiles(dialog.FileNames);
@@ -513,7 +514,7 @@ public partial class MainWindow : Window
         _tick.Start();
     }
 
-    private void ShowActivity() => Status.Text = $"{_activityText} · {Elapsed(_activity.Elapsed)}";
+    private void ShowActivity() => Status.Text = RodaLanguage.Text($"{_activityText} · {Elapsed(_activity.Elapsed)}");
 
     private void StopActivity()
     {
@@ -582,7 +583,7 @@ public partial class MainWindow : Window
         }
         if (_engine.KeptTables.Count > 0)
         {
-            var kept = new TreeViewItem { Header = "Kept results", IsExpanded = true };
+            var kept = new TreeViewItem { Header = RodaLanguage.Text("Kept results"), IsExpanded = true };
             foreach (var name in _engine.KeptTables)
                 kept.Items.Add(new TreeViewItem { Header = name, Tag = new TableNode(name, null), Items = { LoadingMarker } });
             ServerTree.Items.Add(kept);
@@ -736,9 +737,9 @@ public partial class MainWindow : Window
         Grid.ItemsSource = new RowPages(result.RowCount, _engine.GetRows);
         AiButton.IsEnabled = ExportButton.IsEnabled = KeepButton.IsEnabled = result.Columns.Count > 0;
         Status.SetResourceReference(ForegroundProperty, "RodaBarText");
-        Status.Text = result.Columns.Count == 0
+        Status.Text = RodaLanguage.Text(result.Columns.Count == 0
             ? $"Done · {result.Elapsed.TotalSeconds:0.00} s"
-            : $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · {result.Elapsed.TotalSeconds:0.00} s";
+            : $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · {result.Elapsed.TotalSeconds:0.00} s");
     }
 
     /// <summary>3374A: a click on a header sorts the whole result by that column (a second click flips it); the engine does the sorting.</summary>
@@ -769,7 +770,7 @@ public partial class MainWindow : Window
             foreach (var other in Grid.Columns) other.SortDirection = null;
             column.SortDirection = descending ? System.ComponentModel.ListSortDirection.Descending : System.ComponentModel.ListSortDirection.Ascending;
             Status.SetResourceReference(ForegroundProperty, "RodaBarText");
-            Status.Text = $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · sorted by {name} {(descending ? "descending" : "ascending")} in {Elapsed(_activity.Elapsed)}";
+            Status.Text = RodaLanguage.Text($"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · sorted by {name} {(descending ? "descending" : "ascending")} in {Elapsed(_activity.Elapsed)}");
         }
         catch (Exception ex)
         {
@@ -789,7 +790,7 @@ public partial class MainWindow : Window
     {
         var dialog = new SaveFileDialog
         {
-            Filter = "CSV file (*.csv)|*.csv|Excel workbook (*.xlsx)|*.xlsx",
+            Filter = RodaLanguage.Text("CSV file (*.csv)") + "|*.csv|" + RodaLanguage.Text("Excel workbook (*.xlsx)") + "|*.xlsx",
             FileName = "result",
         };
         if (dialog.ShowDialog(this) != true) return;
@@ -807,7 +808,7 @@ public partial class MainWindow : Window
                 else _engine.ExportCsv(path, sep, _decimalSign);
             });
             StopActivity();
-            Status.Text = $"{text} · saved as {Path.GetFileName(path)} in {Elapsed(_activity.Elapsed)}";
+            Status.Text = RodaLanguage.Text($"{text} · saved as {Path.GetFileName(path)} in {Elapsed(_activity.Elapsed)}");
         }
         catch (Exception ex)
         {
@@ -824,7 +825,7 @@ public partial class MainWindow : Window
     // 3684B: the whole result as a file in a folder the user picks (CSV with a comma and a decimal point, or Parquet), its path on the clipboard
     private async void OnSaveForAi(object sender, RoutedEventArgs e)
     {
-        var folder = new OpenFolderDialog { Title = "Choose the folder for the file" };
+        var folder = new OpenFolderDialog { Title = RodaLanguage.Text("Choose the folder for the file") };
         if (folder.ShowDialog(this) != true) return;
         var parquet = AiFormatBox.SelectedIndex == 1;
         var path = Path.Combine(folder.FolderName, $"quaero-result-{DateTime.Now:yyyyMMdd-HHmmss}{(parquet ? ".parquet" : ".csv")}");
@@ -840,7 +841,7 @@ public partial class MainWindow : Window
             });
             StopActivity();
             Clipboard.SetText(path);
-            Status.Text = $"{text} · saved as {path}, the path is on the clipboard";
+            Status.Text = RodaLanguage.Text($"{text} · saved as {path}, the path is on the clipboard");
         }
         catch (Exception ex)
         {
@@ -865,6 +866,6 @@ public partial class MainWindow : Window
     private void ShowError(string message)
     {
         Status.SetResourceReference(ForegroundProperty, "RodaBarBatteryLow");
-        Status.Text = message.ReplaceLineEndings(" ");
+        Status.Text = RodaLanguage.Text(message).ReplaceLineEndings(" ");
     }
 }

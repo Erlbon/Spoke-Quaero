@@ -77,11 +77,10 @@ public sealed class HistoryWindow : Window
 
         public string When => Entry.Time.ToString("yyyy-MM-dd HH:mm");
 
-        public string On => Entry.Target;
+        public string On => RodaLanguage.Text(Entry.Target);
 
-        public string Result => Entry.Error != null ? "failed: " + Entry.Error.ReplaceLineEndings(" ")
-            : Entry.Rows == null ? $"done · {Entry.Seconds:0.0} s"
-            : $"{Entry.Rows:N0} rows · {Entry.Seconds:0.0} s";
+        public string Result => Entry.Error != null ? RodaLanguage.Text("failed: " + Entry.Error).ReplaceLineEndings(" ")
+            : RodaLanguage.Text(Entry.Rows == null ? $"done · {Entry.Seconds:0.0} s" : $"{Entry.Rows:N0} rows · {Entry.Seconds:0.0} s");
 
         public string FirstLine => Entry.Sql.Trim().ReplaceLineEndings(" ");
     }

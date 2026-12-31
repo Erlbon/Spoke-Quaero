@@ -125,7 +125,7 @@ public sealed class SqlCompletion : ICompletionData
     public SqlCompletion(string text, string kind, string? insert = null)
     {
         Text = text;
-        Kind = kind;
+        Kind = Roda.Common.RodaLanguage.Text(kind);
         _insert = insert ?? text;
     }
 
