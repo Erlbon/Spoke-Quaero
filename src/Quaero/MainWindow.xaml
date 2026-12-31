@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:Quaero"
         xmlns:deco="clr-namespace:Roda.Common"
         xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
-        Title="Quaero: SQL on CSV files" Width="1100" Height="720" MinWidth="600" MinHeight="400"
+        Style="{DynamicResource RodaWindow}" Title="Quaero: SQL on CSV files" Width="1100" Height="720" MinWidth="600" MinHeight="400"
         Background="{DynamicResource SettingsWindowBackground}" Foreground="{DynamicResource RodaBarText}" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
         FontFamily="{DynamicResource TextFont}" FontSize="13">
     <!-- 3324A: opened files on the left, SQL in the middle, the grid below, a status line with count, time and Export.

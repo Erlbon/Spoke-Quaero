@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Roda.Common;
 
 namespace Quaero;
 
@@ -20,6 +21,7 @@ public sealed class HistoryWindow : Window
         Width = 900;
         Height = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        SetResourceReference(StyleProperty, "RodaWindow");
         SetResourceReference(BackgroundProperty, "SettingsWindowBackground");
         SetResourceReference(ForegroundProperty, "RodaBarText");
         FontFamily = owner.FontFamily;
@@ -55,7 +57,7 @@ public sealed class HistoryWindow : Window
         list.MouseDoubleClick += (_, _) => Choose();
         clearButton.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Clear the whole history? The saved SQL of every run is deleted from this PC, and you cannot get it back. Open tabs and .sql files stay.", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (RodaQuestion.Ask(this, "Clear the whole history? The saved SQL of every run is deleted from this PC, and you cannot get it back. Open tabs and .sql files stay.", "Quaero", "Clear the history", sign: RodaQuestion.Warning) != true) return;
             clear();
             list.ItemsSource = null;
         };
