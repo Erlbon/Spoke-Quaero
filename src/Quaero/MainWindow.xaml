@@ -21,7 +21,7 @@
                 <Setter Property="CornerRadius" Value="6" />
                 <Setter Property="Margin" Value="4" />
             </Style>
-            <Style TargetType="Button" BasedOn="{StaticResource CutButton}">
+            <Style TargetType="Button" BasedOn="{StaticResource RodaButton}">
                 <Setter Property="Margin" Value="0,0,6,0" />
             </Style>
             <!-- 3370B: flat tabs at rest, lit under the pointer, pushed in when current (Roda's depth rule) -->
@@ -34,12 +34,12 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource RaisedLit}" />
-                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource ButtonLine}" />
+                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource MenuHeaderButtonRaised}" />
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource RodaBarLine}" />
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource Sunken}" />
-                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource MenuHeaderButtonSunken}" />
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource RodaAccent}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -67,7 +67,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="8,2,8,6">
             <!-- 3375A: every longer process shows this moving bar and its elapsed time in the status line -->
             <ProgressBar x:Name="ActivityBar" DockPanel.Dock="Left" IsIndeterminate="True" Width="110" Height="6" Margin="0,0,8,0"
-                         VerticalAlignment="Center" Foreground="{StaticResource Accent}" Background="{StaticResource Rule}"
+                         VerticalAlignment="Center" Foreground="{StaticResource RodaAccent}" Background="{StaticResource Rule}"
                          BorderThickness="0" Visibility="Collapsed" />
             <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export..." Click="OnExport" IsEnabled="False" Margin="0" />
             <ComboBox x:Name="SeparatorBox" DockPanel.Dock="Right" Width="110" Margin="0,0,6,0"

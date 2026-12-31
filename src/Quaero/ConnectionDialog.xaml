@@ -25,7 +25,7 @@
         <Style TargetType="ComboBox">
             <Setter Property="Width" Value="290" />
         </Style>
-        <Style TargetType="Button" BasedOn="{StaticResource CutButton}">
+        <Style TargetType="Button" BasedOn="{StaticResource RodaButton}">
             <Setter Property="Padding" Value="14,2" />
             <Setter Property="Margin" Value="0,0,6,0" />
         </Style>

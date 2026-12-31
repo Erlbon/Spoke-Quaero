@@ -12,10 +12,11 @@ public sealed class HistoryWindow : Window
 {
     public string? Chosen { get; private set; }
 
-    public HistoryWindow(Window owner, IReadOnlyList<HistoryEntry> entries, Style buttonStyle, Action clear)
+    public HistoryWindow(Window owner, IReadOnlyList<HistoryEntry> entries, Action clear)
     {
         Title = "History";
         Owner = owner;
+        Resources = owner.Resources;
         Width = 900;
         Height = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -36,9 +37,9 @@ public sealed class HistoryWindow : Window
         rowStyle.Setters.Add(new Setter(ToolTipProperty, new System.Windows.Data.Binding("Result")));
         list.ItemContainerStyle = rowStyle;
 
-        var use = new Button { Content = "Use", IsDefault = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
-        var clearButton = new Button { Content = "Clear history", Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
-        var close = new Button { Content = "Close", IsCancel = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
+        var use = new Button { Content = "Use", IsDefault = true, Padding = new Thickness(14, 2, 14, 2) };
+        var clearButton = new Button { Content = "Clear history", Padding = new Thickness(14, 2, 14, 2) };
+        var close = new Button { Content = "Close", IsCancel = true, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 4, 8, 8), Children = { use, clearButton, close } };
 
         void Choose()
