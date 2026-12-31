@@ -18,12 +18,11 @@
             <Setter Property="Width" Value="120" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Width" Value="290" />
-            <Setter Property="Padding" Value="2" />
+        <Style TargetType="TextBox" BasedOn="{StaticResource RodaTextBox}">
+            <Setter Property="Width" Value="280" />
         </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Width" Value="290" />
+        <Style TargetType="ComboBox" BasedOn="{StaticResource RodaComboBox}">
+            <Setter Property="Width" Value="280" />
         </Style>
         <Style TargetType="Button" BasedOn="{StaticResource RodaButton}">
             <Setter Property="Padding" Value="14,2" />
@@ -72,7 +71,7 @@
             </StackPanel>
             <StackPanel x:Name="TextRow" Style="{StaticResource FieldRow}">
                 <TextBlock Style="{StaticResource Label}" Text="Connection text" VerticalAlignment="Top" />
-                <TextBox x:Name="TextBox" Height="64" AcceptsReturn="True" TextWrapping="Wrap" />
+                <TextBox x:Name="TextBox" Height="64" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
             </StackPanel>
             <StackPanel x:Name="SignInRow" Style="{StaticResource FieldRow}">
                 <TextBlock Style="{StaticResource Label}" Text="Sign in with" />
@@ -84,9 +83,9 @@
             </StackPanel>
             <StackPanel x:Name="PasswordRow" Style="{StaticResource FieldRow}">
                 <TextBlock x:Name="PasswordLabel" Style="{StaticResource Label}" Text="Password" />
-                <PasswordBox x:Name="PasswordBox" Width="290" Padding="2" />
+                <PasswordBox x:Name="PasswordBox" Width="280" />
             </StackPanel>
-            <TextBlock x:Name="Note" Margin="120,3,0,3" TextWrapping="Wrap" Foreground="#4B5260" Width="290" HorizontalAlignment="Left" />
+            <TextBlock x:Name="Note" Margin="120,3,0,3" TextWrapping="Wrap" Foreground="#4B5260" Width="280" HorizontalAlignment="Left" />
             <Button x:Name="DriverPageButton" Content="Get the driver..." Margin="120,3,0,3" HorizontalAlignment="Left" Click="OnDriverPage" />
             <CheckBox x:Name="TrustBox" Margin="120,3,0,3" Content="Trust the server's certificate" />
             <CheckBox x:Name="ChangesBox" Margin="120,3,0,3" Content="Allow changes"

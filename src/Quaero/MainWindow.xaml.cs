@@ -692,7 +692,7 @@ public partial class MainWindow : Window
 
     private string? AskName(string suggestion)
     {
-        var box = new TextBox { Text = suggestion, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(2) };
+        var box = new TextBox { Text = suggestion, Margin = new Thickness(0, 0, 0, 10) };
         var ok = new Button { Content = "Keep", IsDefault = true, Padding = new Thickness(14, 2, 14, 2) };
         var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { ok, cancel } };
