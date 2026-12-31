@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Roda.Common;
 
 namespace Quaero;
 
@@ -13,7 +14,7 @@ public sealed record TabState(string Title, string? File, string Sql, string Tar
 public sealed record HistoryEntry(DateTime Time, string Target, string Sql, long? Rows, double Seconds, string? Error);
 
 /// <summary>
-/// 3370B and 3372A: the tabs and the run history, two small files in Quaero's own folder in Application Data, on this PC only.
+/// 3370B and 3372A: the tabs and the run history, two small files in Quaero's own folder, on this PC only.
 /// The history holds the SQL as written, so it is never sent anywhere; Clear empties it.
 /// </summary>
 public sealed class WorkStore
@@ -26,8 +27,9 @@ public sealed class WorkStore
 
     public WorkStore(string folder) => _folder = folder;
 
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spoke-Quaero");
+    // only when the program asks: a test that uses this class must not move the user's files
+    public static string DefaultFolder => field ??=
+        RodaSettings.ProgramFolder("Quaero", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spoke-Quaero"));
 
     private string TabsFile => Path.Combine(_folder, "tabs.json");
 
