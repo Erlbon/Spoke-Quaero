@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Markup;
+using Roda.Common;
 
 namespace Quaero;
 
@@ -14,6 +15,9 @@ public static class Program
         // WPF formats bound numbers and dates as en-US unless told the user's language (17.12.2026 and 0,5 in Norway)
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
-        new Application().Run(new MainWindow(args));
+        var app = new Application();
+        app.Resources.MergedDictionaries.Add(RodaSettings.Colours(RodaSettings.IsDark));
+        RodaTitleBar.MatchAll(() => RodaSettings.IsDark);
+        app.Run(new MainWindow(args));
     }
 }

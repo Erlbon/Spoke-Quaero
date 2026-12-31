@@ -204,7 +204,7 @@ public partial class ConnectionDialog : Window
 
     private void Show(string text, bool error)
     {
-        Message.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xA3, 0x1F, 0x1F)) : Brushes.Black;
+        Message.SetResourceReference(TextBlock.ForegroundProperty, error ? "RodaBarBatteryLow" : "RodaBarText");
         Message.Text = text;
     }
 }

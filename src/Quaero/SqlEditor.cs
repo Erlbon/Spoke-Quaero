@@ -18,7 +18,7 @@ namespace Quaero;
 /// <summary>
 /// 3371B: the words the SQL box colours and completes. One list feeds both, so a word is coloured because it is offered.
 /// AvalonEdit's own colour schemes include none for SQL, so the scheme is written here, in the colours of the mockup
-/// Erlend chose from (blue keywords, green strings, brown numbers, grey comments).
+/// the owner chose from (blue keywords, green strings, brown numbers, grey comments), and in lighter ones on Dark.
 /// </summary>
 public static class SqlWords
 {
@@ -41,16 +41,17 @@ public static class SqlWords
     };
 
     /// <summary>The scheme as AvalonEdit's XSHD, with the keyword list filled in.</summary>
-    public static string HighlightingXml()
+    public static string HighlightingXml(bool dark)
     {
+        var (comment, text, number, keyword) = dark ? ("#9AA4B5", "#7FB58E", "#E8A33D", "#8AA9D6") : ("#5F5E5A", "#3B6D11", "#854F0B", "#185FA5");
         var words = new StringBuilder();
         foreach (var word in Keywords) words.Append("<Word>").Append(word).Append("</Word>");
         return $"""
             <SyntaxDefinition name="SQL" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
-              <Color name="Comment" foreground="#5F5E5A" fontStyle="italic" />
-              <Color name="String" foreground="#3B6D11" />
-              <Color name="Number" foreground="#854F0B" />
-              <Color name="Keyword" foreground="#185FA5" fontWeight="bold" />
+              <Color name="Comment" foreground="{comment}" fontStyle="italic" />
+              <Color name="String" foreground="{text}" />
+              <Color name="Number" foreground="{number}" />
+              <Color name="Keyword" foreground="{keyword}" fontWeight="bold" />
               <RuleSet ignoreCase="true">
                 <Span color="Comment" begin="--" />
                 <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
@@ -63,9 +64,9 @@ public static class SqlWords
             """;
     }
 
-    public static IHighlightingDefinition Highlighting()
+    public static IHighlightingDefinition Highlighting(bool dark)
     {
-        using var reader = XmlReader.Create(new StringReader(HighlightingXml()));
+        using var reader = XmlReader.Create(new StringReader(HighlightingXml(dark)));
         return HighlightingLoader.Load(reader, HighlightingManager.Instance);
     }
 
@@ -146,7 +147,7 @@ public sealed class SqlCompletion : ICompletionData
 
 sealed class BracketHighlighter : IBackgroundRenderer
 {
-    static readonly Brush Fill = Freeze(new SolidColorBrush(Color.FromArgb(70, 0x18, 0x5F, 0xA5)));
+    static readonly Brush Fill = Freeze(new SolidColorBrush(Color.FromArgb(70, 0x3C, 0x7F, 0xD0)));   // shows on light and dark
     readonly TextEditor _editor;
 
     public BracketHighlighter(TextEditor editor)

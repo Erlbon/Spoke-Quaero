@@ -5,18 +5,18 @@
         xmlns:deco="clr-namespace:Roda.Common"
         xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
         Title="Quaero: SQL on CSV files" Width="1100" Height="720" MinWidth="600" MinHeight="400"
-        Background="#E4E6EA" Foreground="#1D2330" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
+        Background="{DynamicResource SettingsWindowBackground}" Foreground="{DynamicResource RodaBarText}" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
         FontFamily="{DynamicResource TextFont}" FontSize="13">
     <!-- 3324A: opened files on the left, SQL in the middle, the grid below, a status line with count, time and Export.
-         Colours and shapes from Roda's Metal Light theme and design rules (Theme.xaml). -->
+         Colours and shapes from Roda's themes and design rules (Theme.xaml). -->
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style TargetType="deco:DecoBorder" x:Key="Pane">
-                <Setter Property="Background" Value="#F4F5F7" />
-                <Setter Property="BorderBrush" Value="#C3C7CD" />
+                <Setter Property="Background" Value="{DynamicResource SettingsContentBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource PaneLine}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="6" />
                 <Setter Property="Margin" Value="4" />
@@ -26,6 +26,7 @@
             </Style>
             <!-- 3370B: flat tabs at rest, lit under the pointer, pushed in when current (Roda's depth rule) -->
             <Style x:Key="TabItem" TargetType="ListBoxItem">
+                <Setter Property="Foreground" Value="{DynamicResource RodaBarText}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
@@ -34,12 +35,12 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource MenuHeaderButtonRaised}" />
-                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource RodaBarLine}" />
+                                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource MenuHeaderButtonRaised}" />
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource RodaBarLine}" />
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource MenuHeaderButtonSunken}" />
-                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource RodaAccent}" />
+                                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource MenuHeaderButtonSunken}" />
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource RodaAccent}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -67,7 +68,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="8,2,8,6">
             <!-- 3375A: every longer process shows this moving bar and its elapsed time in the status line -->
             <ProgressBar x:Name="ActivityBar" DockPanel.Dock="Left" IsIndeterminate="True" Width="110" Height="6" Margin="0,0,8,0"
-                         VerticalAlignment="Center" Foreground="{StaticResource RodaAccent}" Background="{StaticResource Rule}"
+                         VerticalAlignment="Center" Foreground="{DynamicResource RodaAccent}" Background="{DynamicResource PaneLine}"
                          BorderThickness="0" Visibility="Collapsed" />
             <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export..." Click="OnExport" IsEnabled="False" Margin="0" />
             <ComboBox x:Name="SeparatorBox" DockPanel.Dock="Right" Width="110" Margin="0,0,6,0"
@@ -160,7 +161,7 @@
                         </StackPanel>
                         <!-- 3371B: AvalonEdit, with SQL colours, line numbers and completion (SqlEditor.cs) -->
                         <avalon:TextEditor x:Name="SqlBox" FontFamily="Consolas" FontSize="13" ShowLineNumbers="True"
-                                           LineNumbersForeground="#8E949C" Background="White" Foreground="#1D2330"
+                                           LineNumbersForeground="{DynamicResource RodaBarMuted}" Background="{DynamicResource SettingsTextBoxBackground}" Foreground="{DynamicResource RodaBarText}"
                                            TextChanged="OnSqlChanged" PreviewKeyDown="OnSqlKeyDown"
                                            BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                            Padding="4" />
@@ -170,7 +171,6 @@
                 <deco:DecoBorder Grid.Row="2" Style="{StaticResource Pane}">
                     <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True" Sorting="OnGridSorting"
                               CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="All"
-                              HorizontalGridLinesBrush="#D3D6DB" VerticalGridLinesBrush="#D3D6DB" BorderThickness="0"
                               EnableRowVirtualization="True" EnableColumnVirtualization="True"
                               VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Item"
                               SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader" />

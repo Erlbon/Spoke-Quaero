@@ -20,11 +20,14 @@ public sealed class HistoryWindow : Window
         Width = 900;
         Height = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.FromRgb(0xE4, 0xE6, 0xEA));
+        SetResourceReference(BackgroundProperty, "SettingsWindowBackground");
+        SetResourceReference(ForegroundProperty, "RodaBarText");
         FontFamily = owner.FontFamily;
         FontSize = owner.FontSize;
 
-        var list = new ListView { Margin = new Thickness(8, 8, 8, 4), BorderBrush = new SolidColorBrush(Color.FromRgb(0xC3, 0xC7, 0xCD)) };
+        var list = new ListView { Margin = new Thickness(8, 8, 8, 4) };
+        list.SetResourceReference(BackgroundProperty, "SettingsContentBackground");
+        list.SetResourceReference(BorderBrushProperty, "PaneLine");
         var grid = new GridView();
         grid.Columns.Add(new GridViewColumn { Header = "When", Width = 130, DisplayMemberBinding = new System.Windows.Data.Binding("When") });
         grid.Columns.Add(new GridViewColumn { Header = "On", Width = 130, DisplayMemberBinding = new System.Windows.Data.Binding("On") });
@@ -33,7 +36,7 @@ public sealed class HistoryWindow : Window
         list.View = grid;
         list.ItemsSource = entries.Select(e => new Row(e)).ToList();
         // the Result column is narrow: hovering a row shows a long error whole
-        var rowStyle = new Style(typeof(ListViewItem));
+        var rowStyle = new Style(typeof(ListViewItem), (Style)FindResource(typeof(ListViewItem)));
         rowStyle.Setters.Add(new Setter(ToolTipProperty, new System.Windows.Data.Binding("Result")));
         list.ItemContainerStyle = rowStyle;
 

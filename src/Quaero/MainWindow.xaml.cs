@@ -115,7 +115,7 @@ public partial class MainWindow : Window
     public MainWindow(string[] files)
     {
         InitializeComponent();
-        SqlBox.SyntaxHighlighting = SqlWords.Highlighting();
+        SqlBox.SyntaxHighlighting = SqlWords.Highlighting(Roda.Common.RodaSettings.IsDark);
         _ = new BracketHighlighter(SqlBox);
         SqlBox.TextArea.TextEntered += OnSqlTextEntered;
         SeparatorBox.ItemsSource = Separators.Select(s => s.Label).ToList();
@@ -507,7 +507,7 @@ public partial class MainWindow : Window
         _activityText = text;
         _activity.Restart();
         ActivityBar.Visibility = Visibility.Visible;
-        Status.Foreground = Brushes.Black;
+        Status.SetResourceReference(ForegroundProperty, "RodaBarText");
         ShowActivity();
         _tick.Start();
     }
@@ -699,7 +699,7 @@ public partial class MainWindow : Window
         var window = new Window
         {
             Resources = Resources, Title = "Keep as table", Width = 300, SizeToContent = SizeToContent.Height, Owner = this, ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = new SolidColorBrush(Color.FromRgb(0xE4, 0xE6, 0xEA)),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground,
             FontFamily = FontFamily, FontSize = FontSize,
             Content = new StackPanel
             {
@@ -734,7 +734,7 @@ public partial class MainWindow : Window
             });
         Grid.ItemsSource = new RowPages(result.RowCount, _engine.GetRows);
         AiButton.IsEnabled = ExportButton.IsEnabled = KeepButton.IsEnabled = result.Columns.Count > 0;
-        Status.Foreground = Brushes.Black;
+        Status.SetResourceReference(ForegroundProperty, "RodaBarText");
         Status.Text = result.Columns.Count == 0
             ? $"Done · {result.Elapsed.TotalSeconds:0.00} s"
             : $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · {result.Elapsed.TotalSeconds:0.00} s";
@@ -767,7 +767,7 @@ public partial class MainWindow : Window
             Grid.ItemsSource = new RowPages(result.RowCount, _engine.GetRows);
             foreach (var other in Grid.Columns) other.SortDirection = null;
             column.SortDirection = descending ? System.ComponentModel.ListSortDirection.Descending : System.ComponentModel.ListSortDirection.Ascending;
-            Status.Foreground = Brushes.Black;
+            Status.SetResourceReference(ForegroundProperty, "RodaBarText");
             Status.Text = $"{result.RowCount:N0} {(result.RowCount == 1 ? "row" : "rows")} · sorted by {name} {(descending ? "descending" : "ascending")} in {Elapsed(_activity.Elapsed)}";
         }
         catch (Exception ex)
@@ -863,7 +863,7 @@ public partial class MainWindow : Window
 
     private void ShowError(string message)
     {
-        Status.Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0x1F, 0x1F));
+        Status.SetResourceReference(ForegroundProperty, "RodaBarBatteryLow");
         Status.Text = message.ReplaceLineEndings(" ");
     }
 }

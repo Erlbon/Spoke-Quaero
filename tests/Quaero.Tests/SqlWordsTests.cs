@@ -44,7 +44,7 @@ public sealed class SqlWordsTests
     [Fact]
     public void TheColourSchemeLoads()
     {
-        var scheme = SqlWords.Highlighting();
+        var scheme = SqlWords.Highlighting(dark: false);
 
         Assert.Equal("SQL", scheme.Name);
     }
