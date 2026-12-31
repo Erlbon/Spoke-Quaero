@@ -5,7 +5,7 @@
          cut corners, depth that shows what can be pressed (raised at rest, lit on hover, pushed in when pressed), thin double
          lines for structure. The colours are the application's (Program.cs): Metal Light or Dark. -->
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/Quaero;component/Roda-Look/Buttons.xaml" />
+        <ResourceDictionary Source="/Quaero;component/Roda-Look/Window.xaml" />
         <ResourceDictionary Source="/Quaero;component/Roda-Look/Inputs.xaml" />
         <ResourceDictionary Source="/Quaero;component/Roda-Look/ScrollBar.xaml" />
         <ResourceDictionary Source="/Quaero;component/Roda-Look/Popups.xaml" />

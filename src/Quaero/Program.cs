@@ -17,7 +17,6 @@ public static class Program
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
         var app = new Application();
         app.Resources.MergedDictionaries.Add(RodaSettings.Colours(RodaSettings.IsDark));
-        RodaTitleBar.MatchAll(() => RodaSettings.IsDark);
         app.Run(new MainWindow(args));
     }
 }

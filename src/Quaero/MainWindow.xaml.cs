@@ -17,6 +17,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit.CodeCompletion;
 using Microsoft.Win32;
+using Roda.Common;
 
 namespace Quaero;
 
@@ -284,8 +285,8 @@ public partial class MainWindow : Window
         if (tab.Dirty || neverSaved)
         {
             var question = neverSaved ? $"Save the SQL of {tab.Title}? It is not in a file yet." : $"Save the changes to {tab.Title}?";
-            var answer = MessageBox.Show(this, question, "Quaero", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !SaveTab(tab))) return;
+            var save = RodaQuestion.Ask(this, question, "Quaero", "Save", "Do not save");
+            if (save == null || (save == true && !SaveTab(tab))) return;
         }
         var index = _tabs.IndexOf(tab);
         var wasCurrent = tab == Current;
@@ -554,7 +555,7 @@ public partial class MainWindow : Window
     private void ReloadServers()
     {
         _servers = _store.Load();
-        if (_store.TakeNotice() is { } notice) MessageBox.Show(notice, "Quaero", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (_store.TakeNotice() is { } notice) RodaQuestion.Tell(this, notice, "Quaero", RodaQuestion.Warning);
         var selected = TargetBox.SelectedItem as string;
         TargetBox.ItemsSource = new[] { FilesTarget }.Concat(_servers.Select(s => s.Name)).ToList();
         TargetBox.SelectedItem = selected != null && TargetBox.Items.Contains(selected) ? selected : FilesTarget;
@@ -569,8 +570,8 @@ public partial class MainWindow : Window
             var remove = new MenuItem { Header = "Remove" };
             remove.Click += (_, _) =>
             {
-                var sure = MessageBox.Show(this, $"Remove the connection {server.Name} and its saved password from this PC? You cannot get them back. The database does not change.", "Quaero", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                if (sure != MessageBoxResult.Yes) return;
+                var sure = RodaQuestion.Ask(this, $"Remove the connection {server.Name} and its saved password from this PC? You cannot get them back. The database does not change.", "Quaero", "Remove", sign: RodaQuestion.Warning);
+                if (sure != true) return;
                 _store.Remove(server.Name);
                 ReloadServers();
             };
@@ -698,7 +699,7 @@ public partial class MainWindow : Window
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { ok, cancel } };
         var window = new Window
         {
-            Resources = Resources, Title = "Keep as table", Width = 300, SizeToContent = SizeToContent.Height, Owner = this, ResizeMode = ResizeMode.NoResize,
+            Resources = Resources, Style = (Style)FindResource("RodaWindow"), Title = "Keep as table", Width = 300, SizeToContent = SizeToContent.Height, Owner = this, ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground,
             FontFamily = FontFamily, FontSize = FontSize,
             Content = new StackPanel
