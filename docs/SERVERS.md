@@ -97,7 +97,7 @@ To work more safely:
 ## Where your passwords are
 
 - Passwords and tokens are in the Credential Manager of Windows, under the name `Spoke-Quaero/<connection>`.
-- The other settings are in `connections.json` in the folder `%APPDATA%\Spoke-Quaero`. This file is not encrypted.
+- The other settings are in `connections.json` in [Quaero's folder](FILES-AND-RESULTS.md#where-quaero-keeps-your-work). This file is not encrypted.
 - In an ODBC connection text, Quaero moves the secrets to the Credential Manager. These are the settings with a name that ends in
   `Pwd`, `Password`, `Passphrase`, `Passcode`, `Secret`, `Token` or `ApiKey`. To change one, type all the secrets of that text again.
 

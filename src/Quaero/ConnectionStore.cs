@@ -20,8 +20,7 @@ public sealed class ConnectionStore
 
     public ConnectionStore(string path) => _path = path;
 
-    public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spoke-Quaero", "connections.json");
+    public static string DefaultPath => Path.Combine(WorkStore.DefaultFolder, "connections.json");
 
     private string? _notice;
 

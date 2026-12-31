@@ -108,7 +108,8 @@ took, or the error. **Use** puts the SQL back in the box.
 
 ## Where Quaero keeps your work
 
-The folder is `%APPDATA%\Spoke-Quaero`. Quaero sends these files to no one.
+The folder is `Home\<your user name>\Quaero` in the Roda folder (usually `C:\Roda`). Without Roda on the PC, it is
+`%APPDATA%\Spoke-Quaero`. Quaero moves the files from there when it finds Roda. Quaero sends these files to no one.
 
 | File | What is in it |
 |---|---|
