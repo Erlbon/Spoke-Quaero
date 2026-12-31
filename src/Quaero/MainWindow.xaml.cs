@@ -495,7 +495,7 @@ public partial class MainWindow : Window
 
     private void OnHistory(object sender, RoutedEventArgs e)
     {
-        var window = new HistoryWindow(this, _work.LoadHistory(), (Style)Resources[typeof(Button)], _work.ClearHistory);
+        var window = new HistoryWindow(this, _work.LoadHistory(), _work.ClearHistory);
         if (window.ShowDialog() == true && window.Chosen != null) SqlBox.Text = window.Chosen;
     }
 
@@ -693,13 +693,12 @@ public partial class MainWindow : Window
     private string? AskName(string suggestion)
     {
         var box = new TextBox { Text = suggestion, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(2) };
-        var buttonStyle = (Style)Resources[typeof(Button)];
-        var ok = new Button { Content = "Keep", IsDefault = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2) };
-        var cancel = new Button { Content = "Cancel", IsCancel = true, Style = buttonStyle, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
+        var ok = new Button { Content = "Keep", IsDefault = true, Padding = new Thickness(14, 2, 14, 2) };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { ok, cancel } };
         var window = new Window
         {
-            Title = "Keep as table", Width = 300, SizeToContent = SizeToContent.Height, Owner = this, ResizeMode = ResizeMode.NoResize,
+            Resources = Resources, Title = "Keep as table", Width = 300, SizeToContent = SizeToContent.Height, Owner = this, ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = new SolidColorBrush(Color.FromRgb(0xE4, 0xE6, 0xEA)),
             FontFamily = FontFamily, FontSize = FontSize,
             Content = new StackPanel
