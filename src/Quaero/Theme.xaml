@@ -3,45 +3,26 @@
                     xmlns:deco="clr-namespace:Roda.Common">
     <!-- Roda's design rules (docs/design.md in Roda) as far as a program of its own can follow them: Jost, boxes with 45 degree
          cut corners, depth that shows what can be pressed (raised at rest, lit on hover, pushed in when pressed), thin double
-         lines for structure, Metal Light's colours. -->
+         lines for structure. The colours are the application's (Program.cs): Metal Light or Dark. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/Quaero;component/Roda-Look/Buttons.xaml" />
         <ResourceDictionary Source="/Quaero;component/Roda-Look/Inputs.xaml" />
+        <ResourceDictionary Source="/Quaero;component/Roda-Look/ScrollBar.xaml" />
+        <ResourceDictionary Source="/Quaero;component/Roda-Look/Popups.xaml" />
+        <ResourceDictionary Source="/Quaero;component/Roda-Look/Lists.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <FontFamily x:Key="TextFont">pack://application:,,,/Fonts/#Jost, Segoe UI</FontFamily>
     <FontFamily x:Key="HeadingFont">pack://application:,,,/Fonts/#Jost SemiBold, Segoe UI Semibold</FontFamily>
 
-    <LinearGradientBrush x:Key="RodaBarRise" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FFF2F3F5" Offset="0" />
-        <GradientStop Color="#FFD3D6DB" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="MenuHeaderButtonRaised" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FFFFFFFF" Offset="0" />
-        <GradientStop Color="#FFF0F1F3" Offset="0.45" />
-        <GradientStop Color="#FFCDD1D7" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="MenuHeaderButtonSunken" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FF9FAFC2" Offset="0" />
-        <GradientStop Color="#FFB2C0D0" Offset="0.35" />
-        <GradientStop Color="#FFC6D1DD" Offset="1" />
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="RodaBarLine" Color="#FF8E949C" />
-    <SolidColorBrush x:Key="RodaBarText" Color="#FF1D2330" />
-    <SolidColorBrush x:Key="RodaBarAmber" Color="#FF3C5F86" />
-    <SolidColorBrush x:Key="RodaAccent" Color="#FF3C5F86" />
-    <SolidColorBrush x:Key="SettingsTextBoxBackground" Color="#FFFFFFFF" />
-    <SolidColorBrush x:Key="RodaBarMuted" Color="#FF4A505B" />
-    <SolidColorBrush x:Key="RodaBarHoverLine" Color="#FF7D848E" />
-    <SolidColorBrush x:Key="RodaBarPanel" Color="#FFE9EBEE" />
-    <SolidColorBrush x:Key="RodaListHover" Color="#FFDDE0E5" />
-    <SolidColorBrush x:Key="RodaListChosen" Color="#FFC9D3DF" />
-    <SolidColorBrush x:Key="Rule" Color="#FFC3C7CD" />
-
     <Style TargetType="TextBox" BasedOn="{StaticResource RodaTextBox}" />
     <Style TargetType="PasswordBox" BasedOn="{StaticResource RodaPasswordBox}" />
     <Style TargetType="ComboBox" BasedOn="{StaticResource RodaComboBox}" />
     <Style TargetType="CheckBox" BasedOn="{StaticResource RodaCheckBox}" />
+    <Style TargetType="TreeViewItem" BasedOn="{StaticResource RodaTreeViewItem}" />
+    <Style TargetType="GridViewColumnHeader" BasedOn="{StaticResource RodaListHeading}" />
+    <Style TargetType="ListViewItem" BasedOn="{StaticResource RodaListRow}" />
+    <Style TargetType="DataGrid" BasedOn="{StaticResource RodaTable}" />
 
     <!-- a heading's thin double line -->
     <Style x:Key="DoubleRule" TargetType="StackPanel">
@@ -49,7 +30,7 @@
         <Style.Resources>
             <Style TargetType="Border">
                 <Setter Property="Height" Value="1" />
-                <Setter Property="Background" Value="{StaticResource Rule}" />
+                <Setter Property="Background" Value="{DynamicResource PaneLine}" />
             </Style>
         </Style.Resources>
     </Style>
