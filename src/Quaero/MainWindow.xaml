@@ -103,7 +103,7 @@
                         </StackPanel>
                         <Button DockPanel.Dock="Bottom" Content="Open..." Command="{x:Static ApplicationCommands.Open}"
                                 HorizontalAlignment="Left" Margin="6" />
-                        <TreeView x:Name="SourceTree" BorderThickness="0" Background="Transparent"
+                        <TreeView x:Name="SourceTree" deco:RodaLanguage.Keep="True" BorderThickness="0" Background="Transparent"
                                   MouseDoubleClick="OnTreeDoubleClick" TreeViewItem.Expanded="OnTreeExpanded" />
                     </DockPanel>
                     <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="Transparent" />
@@ -114,7 +114,7 @@
                         </StackPanel>
                         <Button DockPanel.Dock="Bottom" Content="New connection..." Click="OnNewConnection"
                                 HorizontalAlignment="Left" Margin="6" />
-                        <TreeView x:Name="ServerTree" BorderThickness="0" Background="Transparent"
+                        <TreeView x:Name="ServerTree" deco:RodaLanguage.Keep="True" BorderThickness="0" Background="Transparent"
                                   MouseDoubleClick="OnTreeDoubleClick" TreeViewItem.Expanded="OnTreeExpanded" />
                     </DockPanel>
                 </Grid>
@@ -169,7 +169,7 @@
                 </deco:DecoBorder>
                 <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="Transparent" />
                 <deco:DecoBorder Grid.Row="2" Style="{StaticResource Pane}">
-                    <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True" Sorting="OnGridSorting"
+                    <DataGrid x:Name="Grid" deco:RodaLanguage.Keep="True" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True" Sorting="OnGridSorting"
                               CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="All"
                               EnableRowVirtualization="True" EnableColumnVirtualization="True"
                               VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Item"
