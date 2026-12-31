@@ -11,4 +11,9 @@
     <Product>Spoke-Quaero</Product>
     <Copyright>Copyright 2026 the Spoke-Quaero contributors</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- About says which build this is -->
+    <AssemblyMetadata Include="BuildDate" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd'))" />
+  </ItemGroup>
 </Project>
