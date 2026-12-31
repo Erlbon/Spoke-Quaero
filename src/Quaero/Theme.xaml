@@ -6,6 +6,7 @@
          lines for structure, Metal Light's colours. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/Quaero;component/Roda-Look/Buttons.xaml" />
+        <ResourceDictionary Source="/Quaero;component/Roda-Look/Inputs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <FontFamily x:Key="TextFont">pack://application:,,,/Fonts/#Jost, Segoe UI</FontFamily>
@@ -29,7 +30,18 @@
     <SolidColorBrush x:Key="RodaBarText" Color="#FF1D2330" />
     <SolidColorBrush x:Key="RodaBarAmber" Color="#FF3C5F86" />
     <SolidColorBrush x:Key="RodaAccent" Color="#FF3C5F86" />
+    <SolidColorBrush x:Key="SettingsTextBoxBackground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="RodaBarMuted" Color="#FF4A505B" />
+    <SolidColorBrush x:Key="RodaBarHoverLine" Color="#FF7D848E" />
+    <SolidColorBrush x:Key="RodaBarPanel" Color="#FFE9EBEE" />
+    <SolidColorBrush x:Key="RodaListHover" Color="#FFDDE0E5" />
+    <SolidColorBrush x:Key="RodaListChosen" Color="#FFC9D3DF" />
     <SolidColorBrush x:Key="Rule" Color="#FFC3C7CD" />
+
+    <Style TargetType="TextBox" BasedOn="{StaticResource RodaTextBox}" />
+    <Style TargetType="PasswordBox" BasedOn="{StaticResource RodaPasswordBox}" />
+    <Style TargetType="ComboBox" BasedOn="{StaticResource RodaComboBox}" />
+    <Style TargetType="CheckBox" BasedOn="{StaticResource RodaCheckBox}" />
 
     <!-- a heading's thin double line -->
     <Style x:Key="DoubleRule" TargetType="StackPanel">
