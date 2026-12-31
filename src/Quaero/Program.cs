@@ -17,6 +17,9 @@ public static class Program
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
         var app = new Application();
         app.Resources.MergedDictionaries.Add(RodaSettings.Colours(RodaSettings.IsDark));
-        app.Run(new MainWindow(args));
+        RodaErrors.Catch(app, "Quaero");
+        var window = new MainWindow(args);
+        WindowPlace.Remember(window, "Quaero");
+        app.Run(window);
     }
 }
